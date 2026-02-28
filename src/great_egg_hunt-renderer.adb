@@ -114,7 +114,6 @@ package body Great_Egg_Hunt.Renderer is
          C_Off := 0;
       end if;
 
-
       --  Stats line
       Set_Character_Attributes
         (Win, Attr => (others => False), Color => Color_Pair (1));
@@ -141,19 +140,26 @@ package body Great_Egg_Hunt.Renderer is
                   C_Off + Column_Position (Col - 1));
                case Obj is
                   when Empty =>
+                     Set_Character_Attributes
+                       (Win, Attr => (others => False),
+                        Color     => Color_Pair (1));
                      Add (Win, " ");
                   when Player =>
-                     Set_Character_Attributes (Win, Color => Color_Pair (2));
+                     Set_Character_Attributes
+                       (Win, Attr => (others => False),
+                        Color     => Color_Pair (2));
                      Add (Win, "@");
                   when Chicken =>
                      if State.Victory_Timer > 0
                        and then (State.Victory_Timer mod 4) < 2
                      then
                         Set_Character_Attributes
-                          (Win, Color => Color_Pair (9));
+                          (Win, Attr => (others => False),
+                           Color     => Color_Pair (9));
                      else
                         Set_Character_Attributes
-                          (Win, Color => Color_Pair (3));
+                          (Win, Attr => (others => False),
+                           Color     => Color_Pair (3));
                      end if;
                      Add (Win, "C");
                   when Sitting_Chicken =>
@@ -161,25 +167,33 @@ package body Great_Egg_Hunt.Renderer is
                        and then (State.Victory_Timer mod 4) < 2
                      then
                         Set_Character_Attributes
-                          (Win, Color => Color_Pair (9));
+                          (Win, Attr => (others => False),
+                           Color     => Color_Pair (9));
                      else
                         Set_Character_Attributes
-                          (Win, Color => Color_Pair (3));
+                          (Win, Attr => (others => False),
+                           Color     => Color_Pair (3));
                      end if;
                      Add (Win, "S");
                   when Egg =>
-                     Set_Character_Attributes (Win, Color => Color_Pair (4));
+                     Set_Character_Attributes
+                       (Win, Attr => (others => False),
+                        Color     => Color_Pair (4));
                      Add (Win, "o");
                   when Basket =>
-                     Set_Character_Attributes (Win, Color => Color_Pair (5));
+                     Set_Character_Attributes
+                       (Win, Attr => (others => False),
+                        Color     => Color_Pair (5));
                      Add (Win, "U");
                   when Full_Basket =>
                      Set_Character_Attributes
-                       (Win, Color => Color_Pair (5),
-                        Attr => (Bold_Character => True, others => False));
+                       (Win, Attr => (Bold_Character => True, others => False),
+                        Color     => Color_Pair (5));
                      Add (Win, "O");
                   when Rotten_Egg =>
-                     Set_Character_Attributes (Win, Color => Color_Pair (6));
+                     Set_Character_Attributes
+                       (Win, Attr => (others => False),
+                        Color     => Color_Pair (6));
                      Add (Win, "*");
                   when Wall =>
                      if (R = 1 or R = Screen_Height)
@@ -213,7 +227,8 @@ package body Great_Egg_Hunt.Renderer is
                         end;
                      else
                         Set_Character_Attributes
-                          (Win, Color => Color_Pair (7));
+                          (Win, Attr => (others => False),
+                           Color     => Color_Pair (7));
                         if R = 1 or R = Screen_Height then
                            Add (Win, "-");
                         else
@@ -221,7 +236,6 @@ package body Great_Egg_Hunt.Renderer is
                         end if;
                      end if;
                end case;
-               Set_Character_Attributes (Win, Color => Color_Pair (1));
             end;
          end loop;
       end loop;

@@ -49,17 +49,15 @@ begin
    Outer_Loop :
    loop
       Initialize (State, Current_Level);
+      Draw_Game (State);
       Quit := False;
 
       Play_Session :
       loop
          Set_NoDelay_Mode (Win, True);
          Next_Update := Clock + Period;
-
-         Draw_Game (State);
-
          --  1. Drain input buffer to get the LATEST move intent in this tick
-         Last_Move := None;
+         Last_Move   := None;
          Input_Loop :
          loop
             Key := Get_Keystroke (Win);
@@ -101,8 +99,7 @@ begin
          --  3. Update physics at steady 10Hz
          Update (State);
 
-         --  4. Draw only if needed (for performance and zero-flicker)
-         --  We already drew at the top, but if we want to redraw after Update:
+         --  4. Draw exactly once per tick
          Draw_Game (State);
 
          exit Play_Session when State.Game_Over or
