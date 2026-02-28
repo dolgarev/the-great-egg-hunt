@@ -28,11 +28,14 @@ jobs:
           # Build the project
           gprbuild -P the_great_egg_hunt.gpr
           mv bin/the_great_egghunt bin/the_great_egghunt-linux-amd64
+          sha256sum bin/the_great_egghunt-linux-amd64 > bin/the_great_egghunt-linux-amd64.sha256
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v1
         with:
-          files: bin/the_great_egghunt-linux-amd64
+          files: |
+            bin/the_great_egghunt-linux-amd64
+            bin/the_great_egghunt-linux-amd64.sha256
           fail_on_unmatched_files: true
           generate_release_notes: true
           body: "Automated The Great Egg Hunt release for Linux (x86_64)."
