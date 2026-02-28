@@ -114,7 +114,6 @@ package body Great_Egg_Hunt.Renderer is
          C_Off := 0;
       end if;
 
-      Erase (Win);
 
       --  Stats line
       Set_Character_Attributes

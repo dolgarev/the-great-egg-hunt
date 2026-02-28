@@ -1,28 +1,34 @@
-with Great_Egg_Hunt.Entities;         use Great_Egg_Hunt.Entities;
-with Great_Egg_Hunt.Game;             use Great_Egg_Hunt.Game;
-with Great_Egg_Hunt.Renderer;         use Great_Egg_Hunt.Renderer;
-with Great_Egg_Hunt.Settings;         use Great_Egg_Hunt.Settings;
+with Great_Egg_Hunt.Entities;   use Great_Egg_Hunt.Entities;
+with Great_Egg_Hunt.Game;       use Great_Egg_Hunt.Game;
+with Great_Egg_Hunt.Renderer;   use Great_Egg_Hunt.Renderer;
+with Great_Egg_Hunt.Settings;   use Great_Egg_Hunt.Settings;
 with Terminal_Interface.Curses; use Terminal_Interface.Curses;
+with Ada.Environment_Variables;
+with Ada.Real_Time;             use Ada.Real_Time;
 
 procedure Main is
 
    State         : Game_State;
    Input_Char    : Character;
-   Quit          : Boolean := False;
+   Quit          : Boolean            := False;
    Last_Move     : Move_Direction;
    Win           : Window;
    Key           : Real_Key_Code;
-   Current_Level : Integer := 1;
+   Current_Level : Integer            := 1;
+   Next_Update   : Time;
+   Period        : constant Time_Span :=
+     Milliseconds (Integer (Game_Tick_Delay * 1_000.0));
 
 begin
+   Ada.Environment_Variables.Set ("ESCDELAY", "25");
    Init_Screen;
    Win := Standard_Window;
    Initialize_Colors;
 
    Set_Echo_Mode (False);
    Set_Cbreak_Mode (True);
-   Set_NoDelay_Mode (Win, Mode => True);
    Set_KeyPad_Mode (Win, True);
+   Set_NoDelay_Mode (Win, True);
 
    Clear;
    Hide_Cursor;
@@ -47,11 +53,13 @@ begin
 
       Play_Session :
       loop
+         Set_NoDelay_Mode (Win, True);
+         Next_Update := Clock + Period;
+
          Draw_Game (State);
 
-         Set_NoDelay_Mode (Win, Mode => True);
+         --  1. Drain input buffer to get the LATEST move intent in this tick
          Last_Move := None;
-
          Input_Loop :
          loop
             Key := Get_Keystroke (Win);
@@ -85,18 +93,26 @@ begin
             end if;
          end loop Input_Loop;
 
+         --  2. Apply move if any
          if Last_Move /= None then
             Move_Player (State, Last_Move);
          end if;
 
+         --  3. Update physics at steady 10Hz
          Update (State);
+
+         --  4. Draw only if needed (for performance and zero-flicker)
+         --  We already drew at the top, but if we want to redraw after Update:
+         Draw_Game (State);
 
          exit Play_Session when State.Game_Over or
            (State.Level_Finished
             and then State.Victory_Timer >= Victory_Duration);
 
-         delay Game_Tick_Delay;
+         -- Wait until next frame
+         delay until Next_Update;
       end loop Play_Session;
+      Set_NoDelay_Mode (Win, False);
 
       exit Outer_Loop when Quit;
 
