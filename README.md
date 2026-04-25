@@ -2,6 +2,8 @@
 
 **Save the farm!** In this fast-paced arcade game, your mission is to collect fresh eggs from the field and deliver them to the baskets in the corners of the farm. But be careful — the chickens are protective and won't make it easy for you!
 
+<img width="1032" height="800" alt="ksnip_20260425-211017" src="https://github.com/user-attachments/assets/f047186d-944c-4f05-9439-825c1725be78" />
+
 ## Features
 
 - **Dynamic Farm Life**: Chickens move around the field, laying eggs and periodically sitting on them to hatch new chicks, increasing the chaos as the level progresses.
