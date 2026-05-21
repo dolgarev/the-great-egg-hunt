@@ -327,27 +327,29 @@ package body Great_Egg_Hunt.Renderer is
          Refresh (Win);
 
          Key := Get_Keystroke (Win);
-         case Key is
-            when Key_Cursor_Up =>
-               if Current_Selection > 1 then
-                  Current_Selection := Current_Selection - 1;
-               end if;
-            when Key_Cursor_Down =>
-               if Current_Selection < 10 then
-                  Current_Selection := Current_Selection + 1;
-               end if;
-            when Character'Pos (' ') =>
-               Selected_Level := Current_Selection;
-               exit;
-            when Character'Pos (ASCII.LF) | Character'Pos (ASCII.CR) =>
-               Selected_Level := Current_Selection;
-               exit;
-            when Character'Pos ('q') | Character'Pos ('Q') =>
-               Selected_Level := 0;
-               exit;
-            when others =>
-               null;
-         end case;
+          case Key is
+             when Key_Cursor_Up =>
+                if Current_Selection > 1 then
+                   Current_Selection := Current_Selection - 1;
+                end if;
+             when Key_Cursor_Down =>
+                if Current_Selection < 10 then
+                   Current_Selection := Current_Selection + 1;
+                end if;
+             when Key_Resize =>
+                null;
+             when Character'Pos (' ') =>
+                Selected_Level := Current_Selection;
+                exit;
+             when Character'Pos (ASCII.LF) | Character'Pos (ASCII.CR) =>
+                Selected_Level := Current_Selection;
+                exit;
+             when Character'Pos ('q') | Character'Pos ('Q') =>
+                Selected_Level := 0;
+                exit;
+             when others =>
+                null;
+          end case;
       end loop;
 
       Erase (Win);

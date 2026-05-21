@@ -63,15 +63,17 @@ begin
             Key := Get_Keystroke (Win);
             exit Input_Loop when Key = Key_None;
 
-            if Key = Key_Cursor_Up then
-               Last_Move := Great_Egg_Hunt.Entities.Up;
-            elsif Key = Key_Cursor_Down then
-               Last_Move := Great_Egg_Hunt.Entities.Down;
-            elsif Key = Key_Cursor_Left then
-               Last_Move := Great_Egg_Hunt.Entities.Left;
-            elsif Key = Key_Cursor_Right then
-               Last_Move := Great_Egg_Hunt.Entities.Right;
-            elsif Key <= 255 then
+             if Key = Key_Cursor_Up then
+                Last_Move := Great_Egg_Hunt.Entities.Up;
+             elsif Key = Key_Cursor_Down then
+                Last_Move := Great_Egg_Hunt.Entities.Down;
+             elsif Key = Key_Cursor_Left then
+                Last_Move := Great_Egg_Hunt.Entities.Left;
+             elsif Key = Key_Cursor_Right then
+                Last_Move := Great_Egg_Hunt.Entities.Right;
+             elsif Key = Key_Resize then
+                null;
+             elsif Key <= 255 then
                Input_Char := Character'Val (Key);
                case Input_Char is
                   when 'w' | 'W' =>
