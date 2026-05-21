@@ -259,12 +259,10 @@ package body Great_Egg_Hunt.Game is
       --  Update Eggs
       declare
          use Egg_Vectors;
-         E_Cursor : Cursor := State.Eggs.First;
-         Prob     : Integer;
       begin
-         while Has_Element (E_Cursor) loop
+         for I in reverse State.Eggs.First_Index .. State.Eggs.Last_Index loop
             declare
-               E       : Egg_Record := Element (E_Cursor);
+               E       : Egg_Record := State.Eggs.Element (I);
                Deleted : Boolean    := False;
             begin
                if not E.Is_Rotten then
@@ -285,21 +283,23 @@ package body Great_Egg_Hunt.Game is
                   end;
 
                   if E.Lifetime <= 0 then
-                     Prob := Random.Random_Int (1, 100);
-                     if Prob <= Egg_Disappear_Prob then
-                        State.Eggs.Delete (E_Cursor);
-                        Deleted := True;
-                     else
-                        E.Is_Rotten := True;
-                     end if;
+                     declare
+                        Prob : constant Integer := Random.Random_Int (1, 100);
+                     begin
+                        if Prob <= Egg_Disappear_Prob then
+                           State.Eggs.Delete (I);
+                           Deleted := True;
+                        else
+                           E.Is_Rotten := True;
+                        end if;
+                     end;
                   elsif E.Age >= Egg_Rot_Age then
                      E.Is_Rotten := True;
                   end if;
                end if;
 
                if not Deleted then
-                  State.Eggs.Replace_Element (E_Cursor, E);
-                  Next (E_Cursor);
+                  State.Eggs.Replace_Element (I, E);
                end if;
             end;
          end loop;

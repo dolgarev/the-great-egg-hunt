@@ -12,7 +12,7 @@ package body Great_Egg_Hunt.Random is
    function Random_Int (Low, High : Integer) return Integer is
       Val : constant Integer := Random_Ints.Random (Generator);
    begin
-      return Low + (abs Val mod (High - Low + 1));
+      return Low + (Val mod (High - Low + 1));
    end Random_Int;
 
    function Random_Row (Low, High : Entities.Row_Type) return Entities.Row_Type
