@@ -284,9 +284,7 @@ package body Great_Egg_Hunt.Game is
                      end if;
                   end;
 
-                  if E.Age >= Egg_Rot_Age then
-                     E.Is_Rotten := True;
-                  elsif E.Lifetime <= 0 then
+                  if E.Lifetime <= 0 then
                      Prob := Random.Random_Int (1, 100);
                      if Prob <= Egg_Disappear_Prob then
                         State.Eggs.Delete (E_Cursor);
@@ -294,6 +292,8 @@ package body Great_Egg_Hunt.Game is
                      else
                         E.Is_Rotten := True;
                      end if;
+                  elsif E.Age >= Egg_Rot_Age then
+                     E.Is_Rotten := True;
                   end if;
                end if;
 
