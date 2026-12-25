@@ -14,6 +14,9 @@ package Great_Egg_Hunt.Input is
    function Make_Event (Kind : Key_Kind) return Key_Event;
    function Char_Event (Ch : Character) return Key_Event;
 
+   --  Map a raw code in 0 .. 255 to a character event, otherwise Other_Key.
+   function Key_From_Code (Code : Integer) return Key_Event;
+
    type Game_Action is
      (Move_Up, Move_Down, Move_Left, Move_Right, Game_Quit, No_Action);
 

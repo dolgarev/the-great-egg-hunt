@@ -26,4 +26,26 @@ package Great_Egg_Hunt.Formatting is
    function Stats_Line
      (Steps_Taken : Integer; Eggs_Carried : Integer) return String;
 
+   type Text_Clip is record
+      Visible    : Boolean := False;
+      Col        : Natural := 0;
+      First_Char : Natural := 0;
+      Last_Char  : Natural := 0;
+   end record;
+
+   --  Clip text at (Row, Start_Col) to the terminal. Offsets are zero-based.
+   function Clip_Text
+     (Terminal_Lines : Integer;
+      Terminal_Cols  : Integer;
+      Row            : Integer;
+      Start_Col      : Integer;
+      Text_Length    : Natural) return Text_Clip;
+
+   --  Whether an absolute cell can be drawn without hitting the lower right.
+   function Cell_Visible
+     (Terminal_Lines : Integer;
+      Terminal_Cols  : Integer;
+      Row            : Integer;
+      Col            : Integer) return Boolean;
+
 end Great_Egg_Hunt.Formatting;

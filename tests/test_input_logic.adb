@@ -18,6 +18,30 @@ procedure Test_Input_Logic is
          "character event stores kind and character");
    end Test_Key_Events;
 
+   procedure Test_Key_From_Code is
+   begin
+      Test_Support.Assert
+        (Key_From_Code (-1).Kind = Other_Key and
+           Key_From_Code (-100).Kind = Other_Key,
+         "negative key codes map to other keys");
+      Test_Support.Assert
+        (Key_From_Code (0).Kind = Character_Key and
+           Key_From_Code (0).Ch = ASCII.NUL,
+         "key code zero maps to NUL character");
+      Test_Support.Assert
+        (Key_From_Code (65).Kind = Character_Key and
+           Key_From_Code (65).Ch = 'A',
+         "key code 65 maps to ASCII A");
+      Test_Support.Assert
+        (Key_From_Code (255).Kind = Character_Key and
+           Key_From_Code (255).Ch = Character'Val (255),
+         "key code 255 maps to the highest character value");
+      Test_Support.Assert
+        (Key_From_Code (256).Kind = Other_Key and
+           Key_From_Code (1_000_000).Kind = Other_Key,
+         "key codes above 255 map to other keys");
+   end Test_Key_From_Code;
+
    procedure Test_Game_Action_Mapping is
    begin
       Test_Support.Assert
@@ -197,6 +221,7 @@ procedure Test_Input_Logic is
 begin
    Test_Support.Start;
    Test_Key_Events;
+   Test_Key_From_Code;
    Test_Game_Action_Mapping;
    Test_Move_Direction_Mapping;
    Test_Menu_Action_Mapping;

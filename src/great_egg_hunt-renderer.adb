@@ -7,6 +7,8 @@ with Great_Egg_Hunt.Settings; use Great_Egg_Hunt.Settings;
 
 package body Great_Egg_Hunt.Renderer is
 
+   Colors_Initialized : Boolean := False;
+
    Stats_Color      : constant Color_Pair := Color_Pair (1);
    Player_Color     : constant Color_Pair := Color_Pair (2);
    Chicken_Color    : constant Color_Pair := Color_Pair (3);
@@ -20,45 +22,86 @@ package body Great_Egg_Hunt.Renderer is
    procedure Apply_Color
      (Win : Window; Color : Color_Pair; Bold : Boolean := False)
    is
+      Effective_Color : constant Color_Pair :=
+        (if Colors_Initialized then Color else Color_Pair'First);
    begin
       if Bold then
          Set_Character_Attributes
            (Win,
             Attr  => (Bold_Character => True, others => False),
-            Color => Color);
+            Color => Effective_Color);
       else
          Set_Character_Attributes
-           (Win, Attr => (others => False), Color => Color);
+           (Win, Attr => (others => False), Color => Effective_Color);
       end if;
    end Apply_Color;
+
+   procedure Draw_Text_Clipped
+     (Win       : Window;
+      Row       : Line_Position;
+      Start_Col : Integer;
+      Text      : String)
+   is
+      L     : Line_Count;
+      C     : Column_Count;
+      Clip  : Formatting.Text_Clip;
+   begin
+      if Text'Length = 0 then
+         return;
+      end if;
+
+      Get_Size (Win, L, C);
+      Clip :=
+        Formatting.Clip_Text
+          (Integer (L), Integer (C), Integer (Row), Start_Col, Text'Length);
+      if not Clip.Visible then
+         return;
+      end if;
+
+      declare
+         First_Index : constant Positive :=
+           Text'First + Integer (Clip.First_Char);
+         Last_Index : constant Positive :=
+           Text'First + Integer (Clip.Last_Char);
+      begin
+         Move_Cursor (Win, Row, Column_Position (Clip.Col));
+         Add (Win, Text (First_Index .. Last_Index));
+      end;
+   end Draw_Text_Clipped;
 
    procedure Center_Text (Win : Window; Row : Line_Position; Text : String) is
       L : Line_Count;
       C : Column_Count;
+      Col : Integer;
    begin
       Get_Size (Win, L, C);
-      declare
-         Col : constant Column_Position :=
-           Column_Position
-             (Formatting.Center_Column (Integer (C), Text'Length));
-      begin
-         Move_Cursor (Win, Row, Col);
-         Add (Win, Text);
-      end;
+      Col := Formatting.Center_Column (Integer (C), Text'Length);
+      Draw_Text_Clipped (Win, Row, Col, Text);
    end Center_Text;
 
    procedure Initialize_Colors is
    begin
-      Start_Color;
-      Init_Pair (Stats_Color, White, Black);      -- stats
-      Init_Pair (Player_Color, Cyan, Black);      -- player
-      Init_Pair (Chicken_Color, Yellow, Black);   -- chicken
-      Init_Pair (Egg_Color, White, Black);        -- egg
-      Init_Pair (Basket_Color, Magenta, Black);   -- basket
-      Init_Pair (Rotten_Egg_Color, Green, Black); -- rotten egg
-      Init_Pair (Wall_Color, Blue, Black);        -- walls
-      Init_Pair (Countdown_Color, White, Blue);   -- corner countdown
-      Init_Pair (Blink_Color, Yellow, Cyan);      -- blinking chicken
+      Colors_Initialized := False;
+      if not Has_Colors then
+         return;
+      end if;
+
+      begin
+         Start_Color;
+         Init_Pair (Stats_Color, White, Black);      -- stats
+         Init_Pair (Player_Color, Cyan, Black);      -- player
+         Init_Pair (Chicken_Color, Yellow, Black);   -- chicken
+         Init_Pair (Egg_Color, White, Black);        -- egg
+         Init_Pair (Basket_Color, Magenta, Black);   -- basket
+         Init_Pair (Rotten_Egg_Color, Green, Black); -- rotten egg
+         Init_Pair (Wall_Color, Blue, Black);        -- walls
+         Init_Pair (Countdown_Color, White, Blue);   -- corner countdown
+         Init_Pair (Blink_Color, Yellow, Cyan);      -- blinking chicken
+         Colors_Initialized := True;
+      exception
+         when others =>
+            Colors_Initialized := False;
+      end;
    end Initialize_Colors;
 
    procedure Draw_Result_Screen
@@ -248,27 +291,35 @@ package body Great_Egg_Hunt.Renderer is
       Row   : Row_Type;
       Col   : Col_Type;
       L_Off : Line_Position;
-      C_Off : Column_Position)
+      C_Off : Column_Position;
+      L     : Line_Count;
+      C     : Column_Count)
    is
-      Obj : constant Object_Type := Get_Object_At (State, Row, Col);
+      Obj     : constant Object_Type := Get_Object_At (State, Row, Col);
+      Abs_Row : constant Integer := Integer (L_Off) + Integer (Row) - 1;
+      Abs_Col : constant Integer := Integer (C_Off) + Integer (Col) - 1;
    begin
-      Move_Cursor
-        (Win,
-         L_Off + Line_Position (Row - 1),
-         C_Off + Column_Position (Col - 1));
-      Draw_Object (Win, State, Obj, Row, Col);
+      if Formatting.Cell_Visible
+        (Integer (L), Integer (C), Abs_Row, Abs_Col)
+      then
+         Move_Cursor
+           (Win, Line_Position (Abs_Row), Column_Position (Abs_Col));
+         Draw_Object (Win, State, Obj, Row, Col);
+      end if;
    end Draw_Cell;
 
    procedure Draw_Board
      (Win   : Window;
       State : Game_State;
       L_Off : Line_Position;
-      C_Off : Column_Position)
+      C_Off : Column_Position;
+      L     : Line_Count;
+      C     : Column_Count)
    is
    begin
       for R in 1 .. Screen_Height loop
          for Col in 1 .. Screen_Width loop
-            Draw_Cell (Win, State, R, Col, L_Off, C_Off);
+            Draw_Cell (Win, State, R, Col, L_Off, C_Off, L, C);
          end loop;
       end loop;
    end Draw_Board;
@@ -281,11 +332,11 @@ package body Great_Egg_Hunt.Renderer is
    is
    begin
       Apply_Color (Win, Stats_Color);
-      Move_Cursor
+      Draw_Text_Clipped
         (Win,
          L_Off + Line_Position (Integer (Screen_Height) + 1),
-         C_Off);
-      Add (Win, Formatting.Stats_Line (State.Steps_Taken, State.Eggs_Carried));
+         Integer (C_Off),
+         Formatting.Stats_Line (State.Steps_Taken, State.Eggs_Carried));
    end Draw_Stats;
 
    procedure Draw_Game (State : Game_State) is
@@ -303,7 +354,7 @@ package body Great_Egg_Hunt.Renderer is
            Column_Position (Layout.Col_Offset);
       begin
          Draw_Stats (Win, State, L_Off, C_Off);
-         Draw_Board (Win, State, L_Off, C_Off);
+         Draw_Board (Win, State, L_Off, C_Off, L, C);
       end;
       Refresh (Win);
    end Draw_Game;

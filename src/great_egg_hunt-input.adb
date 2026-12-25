@@ -10,6 +10,15 @@ package body Great_Egg_Hunt.Input is
       return (Kind => Character_Key, Ch => Ch);
    end Char_Event;
 
+   function Key_From_Code (Code : Integer) return Key_Event is
+   begin
+      if Code in 0 .. 255 then
+         return Char_Event (Character'Val (Code));
+      else
+         return Make_Event (Other_Key);
+      end if;
+   end Key_From_Code;
+
    function Map_Game_Action (Event : Key_Event) return Game_Action is
    begin
       case Event.Kind is

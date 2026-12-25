@@ -36,11 +36,19 @@ package body Great_Egg_Hunt.Application is
    end Shutdown_UI;
 
    procedure Wait_For_Any_Key (Win : Window) is
-      Event : constant Input.Key_Event := Key_Reader.Read_Key (Win);
+      Event : Input.Key_Event;
    begin
-      if Event.Kind = Input.Key_None then
-         null;
-      end if;
+      loop
+         Event := Key_Reader.Read_Key (Win);
+         case Event.Kind is
+            when Input.Key_Resize =>
+               Show_Splash_Screen;
+            when Input.Key_None =>
+               null;
+            when others =>
+               exit;
+         end case;
+      end loop;
    end Wait_For_Any_Key;
 
    procedure Read_Player_Input
@@ -129,19 +137,23 @@ package body Great_Egg_Hunt.Application is
       Wait_Input :
       loop
          Event := Key_Reader.Read_Key (Win);
-         Action := Input.Map_Result_Action (Event);
-         case Action is
-            when Input.Restart =>
-               Current_Level :=
-                 Menu.Next_Level_After_Restart
-                   (Current_Level, State.Level_Finished);
-               exit Wait_Input;
-            when Input.Quit_Game =>
-               Quit := True;
-               exit Wait_Input;
-            when Input.Wait =>
-               null;
-         end case;
+         if Event.Kind = Input.Key_Resize then
+            Show_Result_Screen (Win, State);
+         else
+            Action := Input.Map_Result_Action (Event);
+            case Action is
+               when Input.Restart =>
+                  Current_Level :=
+                    Menu.Next_Level_After_Restart
+                      (Current_Level, State.Level_Finished);
+                  exit Wait_Input;
+               when Input.Quit_Game =>
+                  Quit := True;
+                  exit Wait_Input;
+               when Input.Wait =>
+                  null;
+            end case;
+         end if;
       end loop Wait_Input;
    end Wait_Result_Input;
 

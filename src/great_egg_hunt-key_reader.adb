@@ -1,3 +1,5 @@
+with Terminal_Interface.Curses_Constants;
+
 package body Great_Egg_Hunt.Key_Reader is
 
    function Read_Key (Win : Window) return Input.Key_Event is
@@ -15,10 +17,10 @@ package body Great_Egg_Hunt.Key_Reader is
          return Input.Make_Event (Input.Cursor_Right);
       elsif Raw = Key_Resize then
          return Input.Make_Event (Input.Key_Resize);
-      elsif Raw <= 255 then
-         return Input.Char_Event (Character'Val (Integer (Raw)));
+      elsif Raw = Terminal_Interface.Curses_Constants.ERR then
+         return Input.Make_Event (Input.Key_None);
       else
-         return Input.Make_Event (Input.Other_Key);
+         return Input.Key_From_Code (Integer (Raw));
       end if;
    end Read_Key;
 

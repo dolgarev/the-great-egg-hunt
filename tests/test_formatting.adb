@@ -116,6 +116,88 @@ procedure Test_Formatting is
          "stats line formats nonzero counters");
    end Test_Stats_Line;
 
+   procedure Test_Clip_Text is
+      Clip : Text_Clip;
+   begin
+      Clip := Clip_Text (24, 80, 5, 10, 20);
+      Test_Support.Assert (Clip.Visible, "interior text is visible");
+      Test_Support.Assert_Equal (Clip.Col, 10, "interior text keeps start column");
+      Test_Support.Assert_Equal
+        (Clip.First_Char, 0, "interior text starts at first character");
+      Test_Support.Assert_Equal
+        (Clip.Last_Char, 19, "interior text ends at last character");
+
+      Clip := Clip_Text (24, 80, 5, -3, 10);
+      Test_Support.Assert (Clip.Visible, "left overflow remains visible");
+      Test_Support.Assert_Equal (Clip.Col, 0, "left overflow clamps column to zero");
+      Test_Support.Assert_Equal
+        (Clip.First_Char, 3, "left overflow skips hidden characters");
+      Test_Support.Assert_Equal
+        (Clip.Last_Char, 9, "left overflow keeps trailing characters");
+
+      Clip := Clip_Text (24, 80, 5, 75, 10);
+      Test_Support.Assert (Clip.Visible, "right overflow remains visible");
+      Test_Support.Assert_Equal
+        (Clip.Col, 75, "right overflow keeps visible start column");
+      Test_Support.Assert_Equal
+        (Clip.First_Char, 0, "right overflow starts at first character");
+      Test_Support.Assert_Equal
+        (Clip.Last_Char, 4, "right overflow clips trailing characters");
+
+      Clip := Clip_Text (24, 80, 23, 75, 10);
+      Test_Support.Assert (Clip.Visible, "last row text remains visible");
+      Test_Support.Assert_Equal
+        (Clip.Last_Char, 3, "last row avoids the lower-right corner");
+
+      Clip := Clip_Text (24, 80, 23, 79, 10);
+      Test_Support.Assert
+        (not Clip.Visible, "text starting in the corner cell is hidden");
+
+      Clip := Clip_Text (24, 1, 23, 0, 3);
+      Test_Support.Assert
+        (not Clip.Visible, "single-column last row hides corner text");
+      Clip := Clip_Text (24, 1, 5, 0, 3);
+      Test_Support.Assert (Clip.Visible, "single-column non-last row clips");
+      Test_Support.Assert_Equal
+        (Clip.Last_Char, 0, "single-column row keeps one character");
+
+      Clip := Clip_Text (24, 80, 5, 10, 0);
+      Test_Support.Assert (not Clip.Visible, "empty text is not drawn");
+      Clip := Clip_Text (24, 80, 24, 0, 10);
+      Test_Support.Assert (not Clip.Visible, "off-screen row text is not drawn");
+      Clip := Clip_Text (24, 80, -1, 0, 10);
+      Test_Support.Assert (not Clip.Visible, "negative row text is not drawn");
+      Clip := Clip_Text (0, 80, 0, 0, 10);
+      Test_Support.Assert (not Clip.Visible, "zero-height terminal hides text");
+      Clip := Clip_Text (24, 0, 0, 0, 10);
+      Test_Support.Assert (not Clip.Visible, "zero-width terminal hides text");
+   end Test_Clip_Text;
+
+   procedure Test_Cell_Visible is
+   begin
+      Test_Support.Assert
+        (Cell_Visible (24, 80, 5, 10), "interior cell is visible");
+      Test_Support.Assert
+        (Cell_Visible (24, 80, 23, 78), "last row non-corner cell is visible");
+      Test_Support.Assert
+        (Cell_Visible (24, 80, 22, 79), "last column non-corner cell is visible");
+      Test_Support.Assert
+        (not Cell_Visible (24, 80, 23, 79),
+         "lower-right corner cell is not drawn");
+      Test_Support.Assert
+        (not Cell_Visible (24, 80, -1, 0), "negative row cell is hidden");
+      Test_Support.Assert
+        (not Cell_Visible (24, 80, 0, -1), "negative column cell is hidden");
+      Test_Support.Assert
+        (not Cell_Visible (24, 80, 24, 0), "row past terminal is hidden");
+      Test_Support.Assert
+        (not Cell_Visible (24, 80, 0, 80), "column past terminal is hidden");
+      Test_Support.Assert
+        (not Cell_Visible (0, 80, 0, 0), "zero-height terminal hides cells");
+      Test_Support.Assert
+        (not Cell_Visible (24, 0, 0, 0), "zero-width terminal hides cells");
+   end Test_Cell_Visible;
+
 begin
    Test_Support.Start;
    Test_Pad;
@@ -124,6 +206,8 @@ begin
    Test_Board_Layout;
    Test_Center_Column;
    Test_Stats_Line;
+   Test_Clip_Text;
+   Test_Cell_Visible;
    Test_Support.Finish ("formatting");
 exception
    when E : others =>

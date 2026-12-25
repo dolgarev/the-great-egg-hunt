@@ -59,4 +59,65 @@ package body Great_Egg_Hunt.Formatting is
       return Result;
    end Stats_Line;
 
+   function Clip_Text
+     (Terminal_Lines : Integer;
+      Terminal_Cols  : Integer;
+      Row            : Integer;
+      Start_Col      : Integer;
+      Text_Length    : Natural) return Text_Clip
+   is
+      Max_Col      : Integer := Terminal_Cols - 1;
+      First_Offset : Integer;
+      Last_Offset  : Integer;
+   begin
+      if Text_Length = 0
+        or else Terminal_Lines <= 0
+        or else Terminal_Cols <= 0
+        or else Row < 0
+        or else Row >= Terminal_Lines
+      then
+         return
+           (Visible => False, Col => 0, First_Char => 0, Last_Char => 0);
+      end if;
+
+      if Row = Terminal_Lines - 1 then
+         Max_Col := Max_Col - 1;
+      end if;
+
+      if Max_Col < 0 or else Start_Col > Max_Col then
+         return
+           (Visible => False, Col => 0, First_Char => 0, Last_Char => 0);
+      end if;
+
+      First_Offset := Integer'Max (0, -Start_Col);
+      Last_Offset := Integer'Min (Text_Length - 1, Max_Col - Start_Col);
+      if First_Offset > Last_Offset then
+         return
+           (Visible => False, Col => 0, First_Char => 0, Last_Char => 0);
+      end if;
+
+      return
+        (Visible    => True,
+         Col        => Natural (Integer'Max (0, Start_Col)),
+         First_Char => Natural (First_Offset),
+         Last_Char  => Natural (Last_Offset));
+   end Clip_Text;
+
+   function Cell_Visible
+     (Terminal_Lines : Integer;
+      Terminal_Cols  : Integer;
+      Row            : Integer;
+      Col            : Integer) return Boolean
+   is
+   begin
+      return Terminal_Lines > 0
+        and then Terminal_Cols > 0
+        and then Row >= 0
+        and then Row < Terminal_Lines
+        and then Col >= 0
+        and then Col < Terminal_Cols
+        and then not (Row = Terminal_Lines - 1
+                      and then Col = Terminal_Cols - 1);
+   end Cell_Visible;
+
 end Great_Egg_Hunt.Formatting;
