@@ -2,12 +2,18 @@ project Tests is
    for Source_Dirs use ("../src", ".");
    for Object_Dir use "../obj/tests";
    for Exec_Dir use "../bin";
-   for Main use ("test_smoke.adb", "test_initialize.adb");
+   for Main use
+     ("test_smoke.adb", "test_initialize.adb", "test_game_rules.adb",
+      "test_game_update.adb", "test_game_eggs.adb", "test_game_flow.adb");
    for Languages use ("Ada");
 
    package Builder is
       for Executable ("test_smoke.adb") use "test_smoke";
       for Executable ("test_initialize.adb") use "test_initialize";
+      for Executable ("test_game_rules.adb") use "test_game_rules";
+      for Executable ("test_game_update.adb") use "test_game_update";
+      for Executable ("test_game_eggs.adb") use "test_game_eggs";
+      for Executable ("test_game_flow.adb") use "test_game_flow";
    end Builder;
 
    package Compiler is
