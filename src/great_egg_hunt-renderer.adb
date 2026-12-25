@@ -1,9 +1,33 @@
-with Ada.Strings.Fixed;
-with Ada.Strings;
 with Great_Egg_Hunt.Entities; use Great_Egg_Hunt.Entities;
+with Great_Egg_Hunt.Formatting;
 with Great_Egg_Hunt.Settings; use Great_Egg_Hunt.Settings;
 
 package body Great_Egg_Hunt.Renderer is
+
+   Stats_Color      : constant Color_Pair := Color_Pair (1);
+   Player_Color     : constant Color_Pair := Color_Pair (2);
+   Chicken_Color    : constant Color_Pair := Color_Pair (3);
+   Egg_Color        : constant Color_Pair := Color_Pair (4);
+   Basket_Color     : constant Color_Pair := Color_Pair (5);
+   Rotten_Egg_Color : constant Color_Pair := Color_Pair (6);
+   Wall_Color       : constant Color_Pair := Color_Pair (7);
+   Countdown_Color  : constant Color_Pair := Color_Pair (8);
+   Blink_Color      : constant Color_Pair := Color_Pair (9);
+
+   procedure Apply_Color
+     (Win : Window; Color : Color_Pair; Bold : Boolean := False)
+   is
+   begin
+      if Bold then
+         Set_Character_Attributes
+           (Win,
+            Attr  => (Bold_Character => True, others => False),
+            Color => Color);
+      else
+         Set_Character_Attributes
+           (Win, Attr => (others => False), Color => Color);
+      end if;
+   end Apply_Color;
 
    procedure Center_Text (Win : Window; Row : Line_Position; Text : String) is
       L : Line_Count;
@@ -12,7 +36,8 @@ package body Great_Egg_Hunt.Renderer is
       Get_Size (Win, L, C);
       declare
          Col : constant Column_Position :=
-           Column_Position ((Integer (C) - Text'Length) / 2);
+           Column_Position
+             (Formatting.Center_Column (Integer (C), Text'Length));
       begin
          Move_Cursor (Win, Row, Col);
          Add (Win, Text);
@@ -22,16 +47,33 @@ package body Great_Egg_Hunt.Renderer is
    procedure Initialize_Colors is
    begin
       Start_Color;
-      Init_Pair (Color_Pair (1), White, Black);   -- stats
-      Init_Pair (Color_Pair (2), Cyan, Black);    -- player
-      Init_Pair (Color_Pair (3), Yellow, Black);  -- chicken
-      Init_Pair (Color_Pair (4), White, Black);   -- egg
-      Init_Pair (Color_Pair (5), Magenta, Black); -- basket
-      Init_Pair (Color_Pair (6), Green, Black);   -- rotten egg
-      Init_Pair (Color_Pair (7), Blue, Black);    -- walls
-      Init_Pair (Color_Pair (8), White, Blue);   -- corner countdown
-      Init_Pair (Color_Pair (9), Yellow, Cyan);  -- blinking chicken
+      Init_Pair (Stats_Color, White, Black);      -- stats
+      Init_Pair (Player_Color, Cyan, Black);      -- player
+      Init_Pair (Chicken_Color, Yellow, Black);   -- chicken
+      Init_Pair (Egg_Color, White, Black);        -- egg
+      Init_Pair (Basket_Color, Magenta, Black);   -- basket
+      Init_Pair (Rotten_Egg_Color, Green, Black); -- rotten egg
+      Init_Pair (Wall_Color, Blue, Black);        -- walls
+      Init_Pair (Countdown_Color, White, Blue);   -- corner countdown
+      Init_Pair (Blink_Color, Yellow, Cyan);      -- blinking chicken
    end Initialize_Colors;
+
+   procedure Draw_Result_Screen
+     (Win         : Window;
+      Row         : Line_Position;
+      Title       : String;
+      Title_Color : Color_Pair;
+      Detail      : String;
+      Prompt      : String)
+   is
+   begin
+      Apply_Color (Win, Title_Color);
+      Center_Text (Win, Row - 1, Title);
+      Apply_Color (Win, Stats_Color);
+      Center_Text (Win, Row + 1, Detail);
+      Center_Text (Win, Row + 3, Prompt);
+      Refresh (Win);
+   end Draw_Result_Screen;
 
    procedure Show_Splash_Screen is
       Win : constant Window := Standard_Window;
@@ -43,10 +85,10 @@ package body Great_Egg_Hunt.Renderer is
       Row := Line_Position (L) / 2 - 3;
       Erase (Win);
 
-      Set_Character_Attributes (Win, Color => Color_Pair (4));
+      Apply_Color (Win, Egg_Color);
       Center_Text (Win, Row - 3, "T H E   G R E A T");
 
-      Set_Character_Attributes (Win, Color => Color_Pair (3));
+      Apply_Color (Win, Chicken_Color);
       Center_Text
         (Win, Row + 0, "  ______ _____  _____   _    _ _    _ _   _ _______ ");
       Center_Text
@@ -60,7 +102,7 @@ package body Great_Egg_Hunt.Renderer is
       Center_Text
         (Win, Row + 5, " |______\_____|\_____| |_|  |_|\____/|_| \_|  |_|   ");
 
-      Set_Character_Attributes (Win, Color => Color_Pair (1));
+      Apply_Color (Win, Stats_Color);
       Center_Text (Win, Row + 8, "Save the farm from the chicken chaos!");
       Center_Text (Win, Row + 10, "Press any key to START");
 
@@ -79,170 +121,6 @@ package body Great_Egg_Hunt.Renderer is
       Set_Cursor_Visibility (Visibility);
    end Show_Cursor;
 
-   procedure Draw_Game (State : Game_State) is
-      Win   : constant Window := Standard_Window;
-      L     : Line_Count;
-      C     : Column_Count;
-      L_Off : Line_Position;
-      C_Off : Column_Position;
-
-      function Pad (Val : Integer; Width : Positive := 2) return String;
-
-      function Pad (Val : Integer; Width : Positive := 2) return String is
-         S : constant String :=
-           Ada.Strings.Fixed.Trim (Val'Image, Ada.Strings.Both);
-      begin
-         if S'Length < Width then
-            return [1 .. Width - S'Length => '0'] & S;
-         else
-            return S;
-         end if;
-      end Pad;
-
-   begin
-      Get_Size (Win, L, C);
-
-      --  Game Board is 22 lines total height (20 board + 2 stats/padding)
-      --  Board width is 70 cols
-      L_Off := Line_Position (Integer (L) - 22) / 2;
-      C_Off := Column_Position (Integer (C) - 70) / 2;
-
-      if L_Off < 0 then
-         L_Off := 0;
-      end if;
-      if C_Off < 0 then
-         C_Off := 0;
-      end if;
-
-      --  Stats line
-      Set_Character_Attributes
-        (Win, Attr => (others => False), Color => Color_Pair (1));
-      Move_Cursor (Win, L_Off + 21, C_Off);
-      declare
-         Stats_Str : String (1 .. 70) := (others => ' ');
-         Info      : constant String  :=
-           "Steps: " & Pad (State.Steps_Taken, 3) & "  Carried: " &
-           Pad (State.Eggs_Carried, 1);
-         Offset    : constant Integer := (70 - Info'Length) / 2;
-      begin
-         Stats_Str (Offset + 1 .. Offset + Info'Length) := Info;
-         Add (Win, Stats_Str);
-      end;
-
-      --  Render board
-      for R in 1 .. Screen_Height loop
-         for Col in 1 .. Screen_Width loop
-            declare
-               Obj : constant Object_Type := Get_Object_At (State, R, Col);
-            begin
-               Move_Cursor
-                 (Win, L_Off + Line_Position (R - 1),
-                  C_Off + Column_Position (Col - 1));
-               case Obj is
-                  when Empty =>
-                     Set_Character_Attributes
-                       (Win, Attr => (others => False),
-                        Color     => Color_Pair (1));
-                     Add (Win, " ");
-                  when Player =>
-                     Set_Character_Attributes
-                       (Win, Attr => (others => False),
-                        Color     => Color_Pair (2));
-                     Add (Win, "@");
-                  when Chicken =>
-                     if State.Victory_Timer > 0
-                       and then (State.Victory_Timer mod 4) < 2
-                     then
-                        Set_Character_Attributes
-                          (Win, Attr => (others => False),
-                           Color     => Color_Pair (9));
-                     else
-                        Set_Character_Attributes
-                          (Win, Attr => (others => False),
-                           Color     => Color_Pair (3));
-                     end if;
-                     Add (Win, "C");
-                  when Sitting_Chicken =>
-                     if State.Victory_Timer > 0
-                       and then (State.Victory_Timer mod 4) < 2
-                     then
-                        Set_Character_Attributes
-                          (Win, Attr => (others => False),
-                           Color     => Color_Pair (9));
-                     else
-                        Set_Character_Attributes
-                          (Win, Attr => (others => False),
-                           Color     => Color_Pair (3));
-                     end if;
-                     Add (Win, "S");
-                  when Egg =>
-                     Set_Character_Attributes
-                       (Win, Attr => (others => False),
-                        Color     => Color_Pair (4));
-                     Add (Win, "o");
-                  when Basket =>
-                     Set_Character_Attributes
-                       (Win, Attr => (others => False),
-                        Color     => Color_Pair (5));
-                     Add (Win, "U");
-                  when Full_Basket =>
-                     Set_Character_Attributes
-                       (Win, Attr => (Bold_Character => True, others => False),
-                        Color     => Color_Pair (5));
-                     Add (Win, "O");
-                  when Rotten_Egg =>
-                     Set_Character_Attributes
-                       (Win, Attr => (others => False),
-                        Color     => Color_Pair (6));
-                     Add (Win, "*");
-                  when Wall =>
-                     if (R = 1 or R = Screen_Height)
-                       and then
-                       (Col = 1 or Col = 2 or Col = Screen_Width - 1 or
-                        Col = Screen_Width)
-                     then
-                        declare
-                           Idx : Integer;
-                        begin
-                           if R = 1 then
-                              Idx := (if Col <= 2 then 1 else 2);
-                           else
-                              Idx := (if Col <= 2 then 3 else 4);
-                           end if;
-
-                           Set_Character_Attributes
-                             (Win, Color => Color_Pair (8));
-                           declare
-                              S : constant String :=
-                                Pad
-                                  (State.Required_Eggs - State.Baskets (Idx),
-                                   2);
-                           begin
-                              if Col = 1 or Col = Screen_Width - 1 then
-                                 Add (Win, S (1 .. 1));
-                              else
-                                 Add (Win, S (2 .. 2));
-                              end if;
-                           end;
-                        end;
-                     else
-                        Set_Character_Attributes
-                          (Win, Attr => (others => False),
-                           Color     => Color_Pair (7));
-                        if R = 1 or R = Screen_Height then
-                           Add (Win, "-");
-                        else
-                           Add (Win, "|");
-                        end if;
-                     end if;
-               end case;
-            end;
-         end loop;
-      end loop;
-
-      Refresh (Win);
-   end Draw_Game;
-
    procedure Show_Game_Over (State : Game_State) is
       Win : constant Window := Standard_Window;
       L   : Line_Count;
@@ -252,40 +130,202 @@ package body Great_Egg_Hunt.Renderer is
       Get_Size (Win, L, C);
       Row := Line_Position (L) / 2;
       Erase (Win);
-      Set_Character_Attributes (Win, Color => Color_Pair (6));
-      Center_Text (Win, Row - 1, "G A M E   O V E R");
-      Set_Character_Attributes (Win, Color => Color_Pair (1));
-      Center_Text
-        (Win, Row + 1,
-         "A chicken caught you! Steps: " & State.Steps_Taken'Image);
-      Center_Text (Win, Row + 3, "Press 'R' to Restart or 'Q' to Quit");
-      Refresh (Win);
+      Draw_Result_Screen
+        (Win, Row,
+         "G A M E   O V E R",
+         Rotten_Egg_Color,
+         "A chicken caught you! Steps: " & State.Steps_Taken'Image,
+         "Press 'R' to Restart or 'Q' to Quit");
    end Show_Game_Over;
 
    procedure Show_Level_Complete (State : Game_State) is
-      Win : constant Window := Standard_Window;
-      L   : Line_Count;
-      C   : Column_Count;
-      Row : Line_Position;
+      Win    : constant Window := Standard_Window;
+      L      : Line_Count;
+      C      : Column_Count;
+      Row    : Line_Position;
+      Prompt : constant String :=
+        (if State.Level < Max_Levels
+         then "Press 'R' for Next Level or 'Q' to Quit"
+         else "Press 'R' to Restart from Level 1 or 'Q' to Quit");
    begin
       Get_Size (Win, L, C);
       Row := Line_Position (L) / 2;
       Erase (Win);
-      Set_Character_Attributes (Win, Color => Color_Pair (4));
-      Center_Text (Win, Row - 1, "C O N G R A T U L A T I O N S !");
-      Set_Character_Attributes (Win, Color => Color_Pair (1));
-      Center_Text
-        (Win, Row + 1,
+      Draw_Result_Screen
+        (Win, Row,
+         "C O N G R A T U L A T I O N S !",
+         Egg_Color,
          "Level " & State.Level'Image & " finished in " &
-         State.Steps_Taken'Image & " steps!");
-      if State.Level < 10 then
-         Center_Text (Win, Row + 3, "Press 'R' for Next Level or 'Q' to Quit");
-      else
-         Center_Text
-           (Win, Row + 3, "Press 'R' to Restart from Level 1 or 'Q' to Quit");
-      end if;
-      Refresh (Win);
+           State.Steps_Taken'Image & " steps!",
+         Prompt);
    end Show_Level_Complete;
+
+   procedure Draw_Corner_Countdown
+     (Win : Window; State : Game_State; Col : Col_Type; Idx : Natural)
+   is
+      S : constant String :=
+        Formatting.Pad (State.Required_Eggs - State.Baskets (Idx), 2);
+   begin
+      Apply_Color (Win, Countdown_Color);
+      if Col = 1 or Col = Screen_Width - 1 then
+         Add (Win, S (1 .. 1));
+      else
+         Add (Win, S (2 .. 2));
+      end if;
+   end Draw_Corner_Countdown;
+
+   procedure Draw_Wall
+     (Win : Window; State : Game_State; Row : Row_Type; Col : Col_Type)
+   is
+      Idx : constant Natural := Basket_Corner_Index (Row, Col);
+   begin
+      if Idx /= 0 then
+         Draw_Corner_Countdown (Win, State, Col, Idx);
+      else
+         Apply_Color (Win, Wall_Color);
+         if Row = 1 or Row = Screen_Height then
+            Add (Win, "-");
+         else
+            Add (Win, "|");
+         end if;
+      end if;
+   end Draw_Wall;
+
+   procedure Draw_Chicken
+     (Win : Window; State : Game_State; Symbol : String)
+   is
+   begin
+      if Formatting.Is_Blinking (State.Victory_Timer) then
+         Apply_Color (Win, Blink_Color);
+      else
+         Apply_Color (Win, Chicken_Color);
+      end if;
+      Add (Win, Symbol);
+   end Draw_Chicken;
+
+   procedure Draw_Object
+     (Win   : Window;
+      State : Game_State;
+      Obj   : Object_Type;
+      Row   : Row_Type;
+      Col   : Col_Type)
+   is
+   begin
+      case Obj is
+         when Empty =>
+            Apply_Color (Win, Stats_Color);
+            Add (Win, " ");
+         when Player =>
+            Apply_Color (Win, Player_Color);
+            Add (Win, "@");
+         when Chicken =>
+            Draw_Chicken (Win, State, "C");
+         when Sitting_Chicken =>
+            Draw_Chicken (Win, State, "S");
+         when Egg =>
+            Apply_Color (Win, Egg_Color);
+            Add (Win, "o");
+         when Basket =>
+            Apply_Color (Win, Basket_Color);
+            Add (Win, "U");
+         when Full_Basket =>
+            Apply_Color (Win, Basket_Color, Bold => True);
+            Add (Win, "O");
+         when Rotten_Egg =>
+            Apply_Color (Win, Rotten_Egg_Color);
+            Add (Win, "*");
+         when Wall =>
+            Draw_Wall (Win, State, Row, Col);
+      end case;
+   end Draw_Object;
+
+   procedure Draw_Cell
+     (Win   : Window;
+      State : Game_State;
+      Row   : Row_Type;
+      Col   : Col_Type;
+      L_Off : Line_Position;
+      C_Off : Column_Position)
+   is
+      Obj : constant Object_Type := Get_Object_At (State, Row, Col);
+   begin
+      Move_Cursor
+        (Win,
+         L_Off + Line_Position (Row - 1),
+         C_Off + Column_Position (Col - 1));
+      Draw_Object (Win, State, Obj, Row, Col);
+   end Draw_Cell;
+
+   procedure Draw_Board
+     (Win   : Window;
+      State : Game_State;
+      L_Off : Line_Position;
+      C_Off : Column_Position)
+   is
+   begin
+      for R in 1 .. Screen_Height loop
+         for Col in 1 .. Screen_Width loop
+            Draw_Cell (Win, State, R, Col, L_Off, C_Off);
+         end loop;
+      end loop;
+   end Draw_Board;
+
+   procedure Draw_Stats
+     (Win   : Window;
+      State : Game_State;
+      L_Off : Line_Position;
+      C_Off : Column_Position)
+   is
+   begin
+      Apply_Color (Win, Stats_Color);
+      Move_Cursor
+        (Win,
+         L_Off + Line_Position (Integer (Screen_Height) + 1),
+         C_Off);
+      Add (Win, Formatting.Stats_Line (State.Steps_Taken, State.Eggs_Carried));
+   end Draw_Stats;
+
+   procedure Draw_Game (State : Game_State) is
+      Win : constant Window := Standard_Window;
+      L   : Line_Count;
+      C   : Column_Count;
+   begin
+      Get_Size (Win, L, C);
+      declare
+         Layout : constant Formatting.Board_Layout :=
+           Formatting.Board_Layout_For (Integer (L), Integer (C));
+         L_Off  : constant Line_Position :=
+           Line_Position (Layout.Line_Offset);
+         C_Off  : constant Column_Position :=
+           Column_Position (Layout.Col_Offset);
+      begin
+         Draw_Stats (Win, State, L_Off, C_Off);
+         Draw_Board (Win, State, L_Off, C_Off);
+      end;
+      Refresh (Win);
+   end Draw_Game;
+
+   procedure Draw_Level_Selection
+     (Win : Window; Row : Line_Position; Selection : Integer)
+   is
+      Level_Str : constant String := Selection'Image;
+   begin
+      Apply_Color (Win, Egg_Color);
+      Center_Text (Win, Row, "  S E L E C T   L E V E L  ");
+
+      Apply_Color (Win, Stats_Color);
+      Center_Text
+        (Win, Row + 2,
+         "Choose a level from 1 to " & Formatting.Trim_Image (Max_Levels));
+
+      Apply_Color (Win, Player_Color);
+      Center_Text (Win, Row + 4, "> Level " & Level_Str & " <");
+
+      Apply_Color (Win, Stats_Color);
+      Center_Text
+        (Win, Row + 6,
+         "UP/DOWN - select   ENTER/SPACE - confirm   Q - quit");
+   end Draw_Level_Selection;
 
    procedure Show_Level_Selection (Selected_Level : out Integer) is
       Win               : constant Window := Standard_Window;
@@ -293,7 +333,7 @@ package body Great_Egg_Hunt.Renderer is
       C                 : Column_Count;
       Row               : Line_Position;
       Key               : Key_Code;
-      Current_Selection : Integer         := 1;
+      Current_Selection : Integer := 1;
    begin
       Get_Size (Win, L, C);
       Row := Line_Position (Integer (L) / 2 - 4);
@@ -303,53 +343,33 @@ package body Great_Egg_Hunt.Renderer is
 
       loop
          Erase (Win);
-
-         Set_Character_Attributes (Win, Color => Color_Pair (4));
-         Center_Text (Win, Row, "  S E L E C T   L E V E L  ");
-
-         Set_Character_Attributes (Win, Color => Color_Pair (1));
-         Center_Text (Win, Row + 2, "Choose a level from 1 to 10");
-
-         --  Display current selection with highlight
-         Set_Character_Attributes (Win, Color => Color_Pair (2));
-         declare
-            Level_Str : constant String := Current_Selection'Image;
-            Text      : constant String := "> Level " & Level_Str & " <";
-         begin
-            Center_Text (Win, Row + 4, Text);
-         end;
-
-         Set_Character_Attributes (Win, Color => Color_Pair (1));
-         Center_Text
-           (Win, Row + 6,
-            "UP/DOWN - select   ENTER/SPACE - confirm   Q - quit");
-
+         Draw_Level_Selection (Win, Row, Current_Selection);
          Refresh (Win);
 
          Key := Get_Keystroke (Win);
-          case Key is
-             when Key_Cursor_Up =>
-                if Current_Selection > 1 then
-                   Current_Selection := Current_Selection - 1;
-                end if;
-             when Key_Cursor_Down =>
-                if Current_Selection < 10 then
-                   Current_Selection := Current_Selection + 1;
-                end if;
-             when Key_Resize =>
-                null;
-             when Character'Pos (' ') =>
-                Selected_Level := Current_Selection;
-                exit;
-             when Character'Pos (ASCII.LF) | Character'Pos (ASCII.CR) =>
-                Selected_Level := Current_Selection;
-                exit;
-             when Character'Pos ('q') | Character'Pos ('Q') =>
-                Selected_Level := 0;
-                exit;
-             when others =>
-                null;
-          end case;
+         case Key is
+            when Key_Cursor_Up =>
+               if Current_Selection > 1 then
+                  Current_Selection := Current_Selection - 1;
+               end if;
+            when Key_Cursor_Down =>
+               if Current_Selection < Max_Levels then
+                  Current_Selection := Current_Selection + 1;
+               end if;
+            when Key_Resize =>
+               null;
+            when Character'Pos (' ') =>
+               Selected_Level := Current_Selection;
+               exit;
+            when Character'Pos (ASCII.LF) | Character'Pos (ASCII.CR) =>
+               Selected_Level := Current_Selection;
+               exit;
+            when Character'Pos ('q') | Character'Pos ('Q') =>
+               Selected_Level := 0;
+               exit;
+            when others =>
+               null;
+         end case;
       end loop;
 
       Erase (Win);
