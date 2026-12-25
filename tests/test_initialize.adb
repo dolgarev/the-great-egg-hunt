@@ -145,6 +145,36 @@ procedure Test_Initialize is
       end loop;
    end Test_Level_Parameters;
 
+   procedure Test_Chicken_Positions_Are_Unique is
+      State : Game_State;
+      Seen  : array (Row_Type, Col_Type) of Boolean;
+      Fine  : Boolean;
+   begin
+      for Level in 1 .. Max_Levels loop
+         for Seed_Offset in 1 .. 5 loop
+            Initialize
+              (State, Level, Seed => Level * 100 + Seed_Offset);
+            Seen := [others => [others => False]];
+            Fine := True;
+
+            for C of State.Chickens loop
+               if C.Pos = State.Player_Pos
+                 or else Basket_Index (C.Pos) /= 0
+                 or else Seen (C.Pos.Row, C.Pos.Col)
+               then
+                  Fine := False;
+               end if;
+               Seen (C.Pos.Row, C.Pos.Col) := True;
+            end loop;
+
+            Test_Support.Assert
+              (Fine,
+               "level" & Integer'Image (Level) &
+                 " chicken positions are unique and avoid player/baskets");
+         end loop;
+      end loop;
+   end Test_Chicken_Positions_Are_Unique;
+
    procedure Test_Legacy_Initialize_Works is
       State : Game_State;
    begin
@@ -169,6 +199,7 @@ begin
    Test_Same_Seed_Is_Reproducible;
    Test_Different_Seeds_Differ;
    Test_Level_Parameters;
+   Test_Chicken_Positions_Are_Unique;
    Test_Legacy_Initialize_Works;
    Test_Support.Finish ("initialize");
 exception

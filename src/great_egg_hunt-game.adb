@@ -1,5 +1,6 @@
 with Great_Egg_Hunt.Random;
 with Great_Egg_Hunt.Settings; use Great_Egg_Hunt.Settings;
+with Great_Egg_Hunt.Spawn;
 with Ada.Containers;    use Ada.Containers;
 
 package body Great_Egg_Hunt.Game is
@@ -16,21 +17,48 @@ package body Great_Egg_Hunt.Game is
       return Basket_Index (Pos) /= 0;
    end Is_At_Basket;
 
-   procedure Spawn_Initial_Chicken (State : in out Game_State) is
+   function Make_Initial_Chicken (Pos : Position) return Chicken_Record is
    begin
-      State.Chickens.Append
-        (Chicken_Record'
-           (Pos             =>
-              (Row => Random.Random_Row (2, Screen_Height - 1),
-               Col => Random.Random_Col (2, Screen_Width - 1)),
-            Dir             => Random.Random_Direction,
-            Speed           =>
-              Random.Random_Int (Chicken_Speed_Min, Chicken_Speed_Max),
-            Tick            => 0,
-            Steps_Until_Egg =>
-              Random.Random_Int (Chicken_Wait_Min, Chicken_Wait_Max),
-            Sitting_Ticks   => 0));
-   end Spawn_Initial_Chicken;
+      return
+        (Pos             => Pos,
+         Dir             => Random.Random_Direction,
+         Speed           =>
+           Random.Random_Int (Chicken_Speed_Min, Chicken_Speed_Max),
+         Tick            => 0,
+         Steps_Until_Egg =>
+           Random.Random_Int (Chicken_Wait_Min, Chicken_Wait_Max),
+         Sitting_Ticks   => 0);
+   end Make_Initial_Chicken;
+
+   procedure Spawn_Initial_Chickens
+     (State : in out Game_State; Count : Natural)
+   is
+      Max_Candidates : constant :=
+        Integer (Screen_Height) * Integer (Screen_Width);
+      Candidates     : Spawn.Position_Array (1 .. Max_Candidates);
+      Candidate_Count : Natural := 0;
+      Selected_Count  : Natural;
+   begin
+      for Row in Row_Type range 2 .. Screen_Height - 1 loop
+         for Col in Col_Type range 2 .. Screen_Width - 1 loop
+            declare
+               Pos : constant Position := (Row => Row, Col => Col);
+            begin
+               if Pos /= State.Player_Pos and then not Is_At_Basket (Pos) then
+                  Candidate_Count := Candidate_Count + 1;
+                  Candidates (Candidate_Count) := Pos;
+               end if;
+            end;
+         end loop;
+      end loop;
+
+      Spawn.Select_Unique_Positions
+        (Candidates (1 .. Candidate_Count), Count, Selected_Count);
+
+      for I in 1 .. Selected_Count loop
+         State.Chickens.Append (Make_Initial_Chicken (Candidates (I)));
+      end loop;
+   end Spawn_Initial_Chickens;
 
    procedure Initialize (State : out Game_State; Level : Integer) is
    begin
@@ -56,12 +84,10 @@ package body Great_Egg_Hunt.Game is
 
       --  Level 1: 2 chickens, 3 eggs
       --  Level 10: 11 chickens, 12 eggs
-      Num_Chickens        := Level + 1;
+      Num_Chickens        := Integer'Max (Level + 1, 0);
       State.Required_Eggs := Level + 2;
 
-      for I in 1 .. Num_Chickens loop
-         Spawn_Initial_Chicken (State);
-      end loop;
+      Spawn_Initial_Chickens (State, Natural (Num_Chickens));
    end Initialize;
 
    function Compute_Next_Position
