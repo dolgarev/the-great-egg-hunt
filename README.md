@@ -24,6 +24,7 @@
 - GNAT Ada Compiler (e.g., GNAT 13)
 - `gprbuild` tool
 - `ncursesada` library (Terminal_Interface.Curses)
+- Docker (optional, for the `make build` and `make test` workflow)
 
 ## Building
 
@@ -37,6 +38,41 @@ This will create:
 
 - The executable file at `dist/egghunt`.
 - Intermediate object files in `obj/`.
+
+### Building with Docker
+
+If GNAT is not installed locally, build the game inside the Docker image (requires Docker):
+
+```bash
+make build
+```
+
+## Testing
+
+Tests live in `tests/` and use a small custom runner (`tests/test_support`). The test project is `tests/tests.gpr`; test suites cover pure game logic and do not need an interactive terminal or ncurses.
+
+The simplest way to build and run all tests (requires Docker):
+
+```bash
+make test
+```
+
+`make test` builds the Docker image, compiles `tests/tests.gpr`, and runs every `bin/test_*` executable. It exits with a non-zero status if any test fails.
+
+Other helper targets:
+
+```bash
+make image   # build the Docker image
+make build   # build the game inside Docker
+make clean   # remove obj/ and bin/
+```
+
+To run the tests directly with a local GNAT toolchain:
+
+```bash
+gprbuild -P tests/tests.gpr
+for test_bin in bin/test_*; do "$test_bin" || exit 1; done
+```
 
 ## Running
 
