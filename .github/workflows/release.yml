@@ -16,7 +16,7 @@ jobs:
             os: ubuntu-24.04-arm
     runs-on: ${{ matrix.os }}
     container:
-      image: ${{ matrix.arch == 'arm64' && 'debian:trixie' || 'ubuntu:24.04' }}
+      image: debian:trixie-slim
     permissions:
       contents: read
 
@@ -25,9 +25,13 @@ jobs:
         run: |
           apt-get update
           apt-get install -y git gnat gprbuild libncursesada-dev
+          rm -rf /var/lib/apt/lists/*
 
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Verify Toolchain
+        run: bash scripts/check-toolchain.sh
 
       - name: Build The Great Egg Hunt
         run: |

@@ -21,10 +21,14 @@
 
 ## Prerequisites
 
-- GNAT Ada Compiler (e.g., GNAT 13)
-- `gprbuild` tool
+- GNAT Ada Compiler 14.2
+- `gprbuild` 2025.0.0
 - `ncursesada` library (Terminal_Interface.Curses)
 - Docker (optional, for the `make build` and `make test` workflow)
+
+The Docker dev image and CI use Debian 13 (`trixie`) with GNAT 14.2,
+`gprbuild` 2025.0.0, and `libncursesada-dev` 6.3. `scripts/check-toolchain.sh`
+verifies these versions in CI.
 
 ## Building
 
@@ -36,7 +40,7 @@ gprbuild -P the_great_egg_hunt.gpr
 
 This will create:
 
-- The executable file at `dist/egghunt`.
+- The executable file at `bin/the_great_egghunt`.
 - Intermediate object files in `obj/`.
 
 ### Building with Docker
@@ -73,6 +77,11 @@ To run the tests directly with a local GNAT toolchain:
 gprbuild -P tests/tests.gpr
 for test_bin in bin/test_*; do "$test_bin" || exit 1; done
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on pushes and pull requests in
+the same Debian trixie container as Docker. The `test` job builds
+`tests/tests.gpr` and runs every `bin/test_*`; the `build` job compiles the game.
+The release workflow uses the same container and toolchain.
 
 ## Running
 
