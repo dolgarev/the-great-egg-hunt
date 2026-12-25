@@ -6,6 +6,20 @@ package Great_Egg_Hunt.Settings is
     Screen_Width  : constant Col_Type := 70;
     Screen_Height : constant Row_Type := 20;
 
+    --  === Baskets ===
+    Basket_Positions : constant array (1 .. 4) of Position :=
+      [(Row => 3, Col => 3),
+       (Row => 3, Col => Screen_Width - 2),
+       (Row => Screen_Height - 2, Col => 3),
+       (Row => Screen_Height - 2, Col => Screen_Width - 2)];
+
+    --  Returns 1..4 for a basket cell, or 0 for a non-basket position.
+    function Basket_Index (Pos : Position) return Natural;
+
+    --  Returns 1..4 for a HUD corner cell showing a basket count, or 0.
+    function Basket_Corner_Index
+      (Row : Row_Type; Col : Col_Type) return Natural;
+
     --  === Campaign & Timing ===
     Max_Levels       : constant          := 10;
     Victory_Duration : constant          := 20;
@@ -16,6 +30,10 @@ package Great_Egg_Hunt.Settings is
     Max_Eggs_Total : constant := 30;
 
     --  === Chicken Behavior ===
+    --  Chicken movement speed in ticks per step
+    Chicken_Speed_Min : constant := 1;
+    Chicken_Speed_Max : constant := 3;
+
     --  Hatching chance from incubated egg (percentage)
     Hatch_Probability : constant := 40;
 

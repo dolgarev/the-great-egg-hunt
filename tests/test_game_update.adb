@@ -303,12 +303,14 @@ procedure Test_Game_Update is
                   "hatching parent stays in place and resets Sitting_Ticks");
                Test_Support.Assert
                  (New_Chick.Speed in 1 .. 3 and
+                    New_Chick.Tick =
+                      (if New_Chick.Speed = 1 then 0 else 1) and
                     New_Chick.Sitting_Ticks = 0 and
                     New_Chick.Pos.Row in 2 .. Screen_Height - 1 and
                     New_Chick.Pos.Col in 2 .. Screen_Width - 1 and
                     New_Chick.Steps_Until_Egg in
                       Chicken_Wait_Hatch_Min - 1 .. Chicken_Wait_Hatch_Max,
-                  "new chicken has valid fields after possible same-tick step");
+                  "new chicken is processed once in the same tick");
             end if;
          else
             if not Failed_Seen then

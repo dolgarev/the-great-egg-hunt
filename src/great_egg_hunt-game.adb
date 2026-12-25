@@ -13,12 +13,24 @@ package body Great_Egg_Hunt.Game is
 
    function Is_At_Basket (Pos : Position) return Boolean is
    begin
-      return
-        (Pos.Row = 3 and Pos.Col = 3) or
-        (Pos.Row = 3 and Pos.Col = Screen_Width - 2) or
-        (Pos.Row = Screen_Height - 2 and Pos.Col = 3) or
-        (Pos.Row = Screen_Height - 2 and Pos.Col = Screen_Width - 2);
+      return Basket_Index (Pos) /= 0;
    end Is_At_Basket;
+
+   procedure Spawn_Initial_Chicken (State : in out Game_State) is
+   begin
+      State.Chickens.Append
+        (Chicken_Record'
+           (Pos             =>
+              (Row => Random.Random_Row (2, Screen_Height - 1),
+               Col => Random.Random_Col (2, Screen_Width - 1)),
+            Dir             => Random.Random_Direction,
+            Speed           =>
+              Random.Random_Int (Chicken_Speed_Min, Chicken_Speed_Max),
+            Tick            => 0,
+            Steps_Until_Egg =>
+              Random.Random_Int (Chicken_Wait_Min, Chicken_Wait_Max),
+            Sitting_Ticks   => 0));
+   end Spawn_Initial_Chicken;
 
    procedure Initialize (State : out Game_State; Level : Integer) is
    begin
@@ -48,22 +60,335 @@ package body Great_Egg_Hunt.Game is
       State.Required_Eggs := Level + 2;
 
       for I in 1 .. Num_Chickens loop
-         State.Chickens.Append
-           (Chicken_Record'
-              (Pos             =>
-                 (Row => Random.Random_Row (2, Screen_Height - 1),
-                  Col => Random.Random_Col (2, Screen_Width - 1)),
-               Dir             => Random.Random_Direction,
-               Speed           => Random.Random_Int (1, 3), Tick => 0,
-               Steps_Until_Egg =>
-                 Random.Random_Int (Chicken_Wait_Min, Chicken_Wait_Max),
-               Sitting_Ticks   => 0));
+         Spawn_Initial_Chicken (State);
       end loop;
    end Initialize;
 
+   function Compute_Next_Position
+     (Pos : Position; Dir : Chicken_Direction) return Position
+   is
+      New_Pos : Position := Pos;
+   begin
+      case Dir is
+         when N =>
+            New_Pos.Row := New_Pos.Row - 1;
+         when NE =>
+            New_Pos.Row := New_Pos.Row - 1;
+            New_Pos.Col := New_Pos.Col + 1;
+         when E =>
+            New_Pos.Col := New_Pos.Col + 1;
+         when SE =>
+            New_Pos.Row := New_Pos.Row + 1;
+            New_Pos.Col := New_Pos.Col + 1;
+         when S =>
+            New_Pos.Row := New_Pos.Row + 1;
+         when SW =>
+            New_Pos.Row := New_Pos.Row + 1;
+            New_Pos.Col := New_Pos.Col - 1;
+         when W =>
+            New_Pos.Col := New_Pos.Col - 1;
+         when NW =>
+            New_Pos.Row := New_Pos.Row - 1;
+            New_Pos.Col := New_Pos.Col - 1;
+      end case;
+      return New_Pos;
+   end Compute_Next_Position;
+
+   procedure Bounce_Chicken
+     (C : in out Chicken_Record; New_Pos : Position)
+   is
+   begin
+      if New_Pos.Row < 2 or New_Pos.Row >= Screen_Height then
+         case C.Dir is
+            when N =>
+               C.Dir := S;
+            when NE =>
+               C.Dir := SE;
+            when NW =>
+               C.Dir := SW;
+            when S =>
+               C.Dir := N;
+            when SE =>
+               C.Dir := NE;
+            when SW =>
+               C.Dir := NW;
+            when others =>
+               null;
+         end case;
+      end if;
+      if New_Pos.Col < 2 or New_Pos.Col >= Screen_Width then
+         case C.Dir is
+            when E =>
+               C.Dir := W;
+            when NE =>
+               C.Dir := NW;
+            when SE =>
+               C.Dir := SW;
+            when W =>
+               C.Dir := E;
+            when NW =>
+               C.Dir := NE;
+            when SW =>
+               C.Dir := SE;
+            when others =>
+               null;
+         end case;
+      end if;
+   end Bounce_Chicken;
+
+   function Try_Lay_Egg
+     (State : in out Game_State; C : in out Chicken_Record) return Boolean
+   is
+   begin
+      if C.Steps_Until_Egg <= 0 then
+         C.Steps_Until_Egg :=
+           Random.Random_Int (Chicken_Wait_Hatch_Min, Chicken_Wait_Hatch_Max);
+         if State.Eggs.Length < Max_Eggs_Total then
+            State.Eggs.Append
+              (Egg_Record'
+                 (Pos      => C.Pos,
+                  Lifetime =>
+                    Random.Random_Int (Egg_Lifetime_Min, Egg_Lifetime_Max),
+                  Age      => 0,
+                  Is_Rotten => False));
+            --  Don't sit on own egg this tick
+            return True;
+         end if;
+      end if;
+      return False;
+   end Try_Lay_Egg;
+
+   procedure Try_Sit_On_Egg
+     (State : in out Game_State; C : in out Chicken_Record)
+   is
+   begin
+      for E of State.Eggs loop
+         if E.Pos = C.Pos and then not E.Is_Rotten then
+            C.Sitting_Ticks :=
+              Random.Random_Int (Chicken_Sitting_Min, Chicken_Sitting_Max);
+            exit;
+         end if;
+      end loop;
+   end Try_Sit_On_Egg;
+
+   function Is_Egg_Being_Sat_On
+     (State : Game_State; Pos : Position) return Boolean
+   is
+   begin
+      for C of State.Chickens loop
+         if C.Pos = Pos and then C.Sitting_Ticks > 0 then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Is_Egg_Being_Sat_On;
+
+   procedure Hatch_Egg
+     (State        : in out Game_State;
+      Pos          : Position;
+      New_Chickens : in out Chicken_Vectors.Vector)
+   is
+      use Egg_Vectors;
+      E_Cursor : Cursor := State.Eggs.First;
+   begin
+      while Has_Element (E_Cursor) loop
+         declare
+            E : constant Egg_Record := Element (E_Cursor);
+         begin
+            if E.Pos = Pos and then not E.Is_Rotten then
+               if Random.Random_Int (1, 100) <= Hatch_Probability then
+                  State.Eggs.Delete (E_Cursor);
+                  if State.Chickens.Length + New_Chickens.Length <
+                    Max_Chickens
+                  then
+                     New_Chickens.Append
+                       (Chicken_Record'
+                          (Pos             => Pos,
+                           Dir             => Random.Random_Direction,
+                           Speed           =>
+                             Random.Random_Int
+                               (Chicken_Speed_Min, Chicken_Speed_Max),
+                           Tick            => 0,
+                           Steps_Until_Egg =>
+                             Random.Random_Int
+                               (Chicken_Wait_Hatch_Min,
+                                Chicken_Wait_Hatch_Max),
+                           Sitting_Ticks   => 0));
+                  end if;
+               end if;
+               exit;
+            end if;
+         end;
+         Next (E_Cursor);
+      end loop;
+   end Hatch_Egg;
+
+   procedure Move_Chicken
+     (State   : in out Game_State;
+      C       : in out Chicken_Record;
+      New_Pos : Position)
+   is
+      Found : Boolean := False;
+   begin
+      for J_C of State.Chickens loop
+         if J_C.Pos = New_Pos then
+            Found := True;
+            C.Dir := Random.Random_Direction;
+            exit;
+         end if;
+      end loop;
+
+      if not Found then
+         for E of State.Eggs loop
+            if E.Is_Rotten and then E.Pos = New_Pos then
+               Found := True;
+               C.Dir := Random.Random_Direction;
+               exit;
+            end if;
+         end loop;
+      end if;
+
+      if not Found then
+         C.Pos             := New_Pos;
+         C.Steps_Until_Egg := C.Steps_Until_Egg - 1;
+         Found := Try_Lay_Egg (State, C);
+         if not Found then
+            Try_Sit_On_Egg (State, C);
+         end if;
+      end if;
+   end Move_Chicken;
+
+   procedure Update_Chicken
+     (State        : in out Game_State;
+      C            : in out Chicken_Record;
+      New_Chickens : in out Chicken_Vectors.Vector)
+   is
+   begin
+      if C.Sitting_Ticks > 0 then
+         C.Sitting_Ticks := C.Sitting_Ticks - 1;
+         if C.Sitting_Ticks = 0 then
+            Hatch_Egg (State, C.Pos, New_Chickens);
+         end if;
+      else
+         C.Tick := C.Tick + 1;
+         if C.Tick >= C.Speed then
+            C.Tick := 0;
+            declare
+               New_Pos : constant Position :=
+                 Compute_Next_Position (C.Pos, C.Dir);
+            begin
+               if Is_Valid_Pos (New_Pos) then
+                  Move_Chicken (State, C, New_Pos);
+               else
+                  Bounce_Chicken (C, New_Pos);
+               end if;
+            end;
+         end if;
+      end if;
+   end Update_Chicken;
+
+   procedure Update_Chickens (State : in out Game_State) is
+      use Chicken_Vectors;
+      New_Chickens : Chicken_Vectors.Vector;
+      C_Cursor     : Cursor := State.Chickens.First;
+      Initial_Last : constant Natural := Natural (State.Chickens.Length);
+   begin
+      while Has_Element (C_Cursor) loop
+         declare
+            C : Chicken_Record := Element (C_Cursor);
+         begin
+            Update_Chicken (State, C, New_Chickens);
+
+            if C.Pos = State.Player_Pos
+              and then not Is_At_Basket (State.Player_Pos)
+            then
+               State.Game_Over := True;
+            end if;
+
+            State.Chickens.Replace_Element (C_Cursor, C);
+         end;
+         Next (C_Cursor);
+      end loop;
+
+      if not New_Chickens.Is_Empty then
+         for New_Chick of New_Chickens loop
+            State.Chickens.Append (New_Chick);
+         end loop;
+
+         --  The original implementation appended hatched chickens during
+         --  the cursor loop, so they were also processed in the same Update.
+         declare
+            First_New    : constant Positive :=
+              Positive (Initial_Last + 1);
+            Last_New     : constant Positive :=
+              Positive (Natural (State.Chickens.Length));
+            Late_Hatches : Chicken_Vectors.Vector;
+         begin
+            for I in First_New .. Last_New loop
+               declare
+                  C : Chicken_Record := State.Chickens.Element (I);
+               begin
+                  Update_Chicken (State, C, Late_Hatches);
+
+                  if C.Pos = State.Player_Pos
+                    and then not Is_At_Basket (State.Player_Pos)
+                  then
+                     State.Game_Over := True;
+                  end if;
+
+                  State.Chickens.Replace_Element (I, C);
+               end;
+            end loop;
+         end;
+      end if;
+   end Update_Chickens;
+
+   function Update_Egg
+     (State : in out Game_State; E : in out Egg_Record) return Boolean
+   is
+   begin
+      if E.Is_Rotten then
+         return False;
+      end if;
+
+      if not Is_Egg_Being_Sat_On (State, E.Pos) then
+         E.Lifetime := E.Lifetime - 1;
+         E.Age      := E.Age + 1;
+      end if;
+
+      if E.Lifetime <= 0 then
+         declare
+            Prob : constant Integer := Random.Random_Int (1, 100);
+         begin
+            if Prob <= Egg_Disappear_Prob then
+               return True;
+            else
+               E.Is_Rotten := True;
+            end if;
+         end;
+      elsif E.Age >= Egg_Rot_Age then
+         E.Is_Rotten := True;
+      end if;
+
+      return False;
+   end Update_Egg;
+
+   procedure Update_Eggs (State : in out Game_State) is
+   begin
+      for I in reverse State.Eggs.First_Index .. State.Eggs.Last_Index loop
+         declare
+            E : Egg_Record := State.Eggs.Element (I);
+         begin
+            if Update_Egg (State, E) then
+               State.Eggs.Delete (I);
+            else
+               State.Eggs.Replace_Element (I, E);
+            end if;
+         end;
+      end loop;
+   end Update_Eggs;
+
    procedure Update (State : in out Game_State) is
-      New_Pos : Position;
-      Found   : Boolean;
    begin
       if State.Game_Over then
          return;
@@ -76,250 +401,15 @@ package body Great_Egg_Hunt.Game is
          return;
       end if;
 
-      declare
-         use Chicken_Vectors;
-         C_Cursor : Cursor := State.Chickens.First;
-      begin
-         while Has_Element (C_Cursor) loop
-            declare
-               C : Chicken_Record := Element (C_Cursor);
-            begin
-               if C.Sitting_Ticks > 0 then
-                  C.Sitting_Ticks := C.Sitting_Ticks - 1;
-                  if C.Sitting_Ticks = 0 then
-                     --  Check hatching
-                     declare
-                        E_Cursor : Egg_Vectors.Cursor := State.Eggs.First;
-                     begin
-                        while Egg_Vectors.Has_Element (E_Cursor) loop
-                           declare
-                              E : constant Egg_Record :=
-                                Egg_Vectors.Element (E_Cursor);
-                           begin
-                              if E.Pos = C.Pos and then not E.Is_Rotten then
-                                 if Random.Random_Int (1, 100) <=
-                                   Hatch_Probability
-                                 then
-                                    --  Hatch!
-                                    State.Eggs.Delete (E_Cursor);
-                                    if State.Chickens.Length < Max_Chickens
-                                    then
-                                       State.Chickens.Append
-                                         (Chicken_Record'
-                                            (Pos             => C.Pos,
-                                             Dir => Random.Random_Direction,
-                                             Speed => Random.Random_Int (1, 3),
-                                             Tick            => 0,
-                                             Steps_Until_Egg =>
-                                               Random.Random_Int
-                                                 (Chicken_Wait_Hatch_Min,
-                                                  Chicken_Wait_Hatch_Max),
-                                             Sitting_Ticks   => 0));
-                                    end if;
-                                 end if;
-                                 exit;
-                              end if;
-                           end;
-                           Egg_Vectors.Next (E_Cursor);
-                        end loop;
-                     end;
-                  end if;
-               else
-                  C.Tick := C.Tick + 1;
-                  if C.Tick >= C.Speed then
-                     C.Tick  := 0;
-                     New_Pos := C.Pos;
-                     case C.Dir is
-                        when N =>
-                           New_Pos.Row := New_Pos.Row - 1;
-                        when NE =>
-                           New_Pos.Row := New_Pos.Row - 1;
-                           New_Pos.Col := New_Pos.Col + 1;
-                        when E =>
-                           New_Pos.Col := New_Pos.Col + 1;
-                        when SE =>
-                           New_Pos.Row := New_Pos.Row + 1;
-                           New_Pos.Col := New_Pos.Col + 1;
-                        when S =>
-                           New_Pos.Row := New_Pos.Row + 1;
-                        when SW =>
-                           New_Pos.Row := New_Pos.Row + 1;
-                           New_Pos.Col := New_Pos.Col - 1;
-                        when W =>
-                           New_Pos.Col := New_Pos.Col - 1;
-                        when NW =>
-                           New_Pos.Row := New_Pos.Row - 1;
-                           New_Pos.Col := New_Pos.Col - 1;
-                     end case;
-
-                     if Is_Valid_Pos (New_Pos) then
-                        Found := False;
-                        --  Collision check
-                        for J_C of State.Chickens loop
-                           if J_C.Pos = New_Pos then
-                              Found := True;
-                              C.Dir := Random.Random_Direction;
-                              exit;
-                           end if;
-                        end loop;
-
-                        if not Found then
-                           for E of State.Eggs loop
-                              if E.Is_Rotten and then E.Pos = New_Pos then
-                                 Found := True;
-                                 C.Dir := Random.Random_Direction;
-                                 exit;
-                              end if;
-                           end loop;
-                        end if;
-
-                        if not Found then
-                           C.Pos             := New_Pos;
-                           C.Steps_Until_Egg := C.Steps_Until_Egg - 1;
-
-                           if C.Steps_Until_Egg <= 0 then
-                              C.Steps_Until_Egg :=
-                                Random.Random_Int
-                                  (Chicken_Wait_Hatch_Min,
-                                   Chicken_Wait_Hatch_Max);
-                              if State.Eggs.Length < Max_Eggs_Total then
-                                 State.Eggs.Append
-                                   (Egg_Record'
-                                      (Pos      => C.Pos,
-                                       Lifetime =>
-                                         Random.Random_Int
-                                           (Egg_Lifetime_Min,
-                                            Egg_Lifetime_Max),
-                                       Age      => 0, Is_Rotten => False));
-                                 --  Don't sit on own egg this tick
-                                 Found := True;
-                              end if;
-                           end if;
-
-                           --  Check if sitting
-                           if not Found then
-                              for E of State.Eggs loop
-                                 if E.Pos = C.Pos and then not E.Is_Rotten then
-                                    C.Sitting_Ticks :=
-                                      Random.Random_Int
-                                        (Chicken_Sitting_Min,
-                                         Chicken_Sitting_Max);
-                                    exit;
-                                 end if;
-                              end loop;
-                           end if;
-                        end if;
-                     else
-                        --  Bounce logic
-                        if New_Pos.Row < 2 or New_Pos.Row >= Screen_Height then
-                           case C.Dir is
-                              when N =>
-                                 C.Dir := S;
-                              when NE =>
-                                 C.Dir := SE;
-                              when NW =>
-                                 C.Dir := SW;
-                              when S =>
-                                 C.Dir := N;
-                              when SE =>
-                                 C.Dir := NE;
-                              when SW =>
-                                 C.Dir := NW;
-                              when others =>
-                                 null;
-                           end case;
-                        end if;
-                        if New_Pos.Col < 2 or New_Pos.Col >= Screen_Width then
-                           case C.Dir is
-                              when E =>
-                                 C.Dir := W;
-                              when NE =>
-                                 C.Dir := NW;
-                              when SE =>
-                                 C.Dir := SW;
-                              when W =>
-                                 C.Dir := E;
-                              when NW =>
-                                 C.Dir := NE;
-                              when SW =>
-                                 C.Dir := SE;
-                              when others =>
-                                 null;
-                           end case;
-                        end if;
-                     end if;
-                  end if;
-               end if;
-
-               if C.Pos = State.Player_Pos
-                 and then not Is_At_Basket (State.Player_Pos)
-               then
-                  State.Game_Over := True;
-               end if;
-
-               State.Chickens.Replace_Element (C_Cursor, C);
-            end;
-            Next (C_Cursor);
-         end loop;
-      end;
-
-      --  Update Eggs
-      declare
-         use Egg_Vectors;
-      begin
-         for I in reverse State.Eggs.First_Index .. State.Eggs.Last_Index loop
-            declare
-               E       : Egg_Record := State.Eggs.Element (I);
-               Deleted : Boolean    := False;
-            begin
-               if not E.Is_Rotten then
-                  declare
-                     Is_Being_Sat_On : Boolean := False;
-                  begin
-                     for C of State.Chickens loop
-                        if C.Pos = E.Pos and then C.Sitting_Ticks > 0 then
-                           Is_Being_Sat_On := True;
-                           exit;
-                        end if;
-                     end loop;
-
-                     if not Is_Being_Sat_On then
-                        E.Lifetime := E.Lifetime - 1;
-                        E.Age      := E.Age + 1;
-                     end if;
-                  end;
-
-                  if E.Lifetime <= 0 then
-                     declare
-                        Prob : constant Integer := Random.Random_Int (1, 100);
-                     begin
-                        if Prob <= Egg_Disappear_Prob then
-                           State.Eggs.Delete (I);
-                           Deleted := True;
-                        else
-                           E.Is_Rotten := True;
-                        end if;
-                     end;
-                  elsif E.Age >= Egg_Rot_Age then
-                     E.Is_Rotten := True;
-                  end if;
-               end if;
-
-               if not Deleted then
-                  State.Eggs.Replace_Element (I, E);
-               end if;
-            end;
-         end loop;
-      end;
+      Update_Chickens (State);
+      Update_Eggs (State);
    end Update;
 
-   procedure Move_Player (State : in out Game_State; Dir : Move_Direction) is
+   function Try_Apply_Move
+     (State : in out Game_State; Dir : Move_Direction) return Boolean
+   is
       New_Pos : Position := State.Player_Pos;
    begin
-      if State.Game_Over or State.Level_Finished then
-         return;
-      end if;
-
       case Dir is
          when Up =>
             New_Pos.Row := New_Pos.Row - 1;
@@ -330,82 +420,84 @@ package body Great_Egg_Hunt.Game is
          when Right =>
             New_Pos.Col := New_Pos.Col + 1;
          when None =>
-            return;
+            return False;
       end case;
 
-      if New_Pos.Row = 1 or New_Pos.Row = Screen_Height or New_Pos.Col = 1 or
-        New_Pos.Col = Screen_Width
+      if New_Pos.Row = 1 or New_Pos.Row = Screen_Height or
+        New_Pos.Col = 1 or New_Pos.Col = Screen_Width
       then
-         return;
+         return False;
       end if;
 
       for E of State.Eggs loop
          if E.Is_Rotten and then E.Pos = New_Pos then
-            return;
+            return False;
          end if;
       end loop;
 
       State.Player_Pos  := New_Pos;
       State.Steps_Taken := State.Steps_Taken + 1;
+      return True;
+   end Try_Apply_Move;
 
-      if State.Eggs_Carried > 0 and then Is_At_Basket (State.Player_Pos) then
-         declare
-            Idx        : Integer := 0;
-            Space_Left : Integer;
-            To_Deliver : Integer;
-         begin
-            if State.Player_Pos.Row = 3 and State.Player_Pos.Col = 3 then
-               Idx := 1;
-            elsif State.Player_Pos.Row = 3 and
-              State.Player_Pos.Col = Screen_Width - 2
-            then
-               Idx := 2;
-            elsif State.Player_Pos.Row = Screen_Height - 2 and
-              State.Player_Pos.Col = 3
-            then
-               Idx := 3;
-            elsif State.Player_Pos.Row = Screen_Height - 2 and
-              State.Player_Pos.Col = Screen_Width - 2
-            then
-               Idx := 4;
-            end if;
-
-            if Idx /= 0 then
-               Space_Left := State.Required_Eggs - State.Baskets (Idx);
-               if Space_Left > 0 then
-                  To_Deliver          :=
-                    (if State.Eggs_Carried > Space_Left then Space_Left
-                     else State.Eggs_Carried);
-                  State.Baskets (Idx) := State.Baskets (Idx) + To_Deliver;
-                  State.Eggs_Carried  := State.Eggs_Carried - To_Deliver;
-
-               end if;
-            end if;
-         end;
+   procedure Deliver_To_Basket (State : in out Game_State) is
+      Idx        : constant Natural := Basket_Index (State.Player_Pos);
+      Space_Left : Integer;
+      To_Deliver : Integer;
+   begin
+      if State.Eggs_Carried <= 0 or else Idx = 0 then
+         return;
       end if;
 
+      Space_Left := State.Required_Eggs - State.Baskets (Idx);
+      if Space_Left > 0 then
+         To_Deliver :=
+           (if State.Eggs_Carried > Space_Left then Space_Left
+            else State.Eggs_Carried);
+         State.Baskets (Idx) := State.Baskets (Idx) + To_Deliver;
+         State.Eggs_Carried  := State.Eggs_Carried - To_Deliver;
+      end if;
+   end Deliver_To_Basket;
+
+   procedure Check_Level_Completed (State : in out Game_State) is
+   begin
       State.Level_Finished := True;
       for B of State.Baskets loop
          if B < State.Required_Eggs then
             State.Level_Finished := False;
          end if;
       end loop;
+   end Check_Level_Completed;
 
-      declare
-         use Egg_Vectors;
-         E_Cursor : Cursor := State.Eggs.First;
-      begin
-         while Has_Element (E_Cursor) loop
-            if (not Element (E_Cursor).Is_Rotten)
-              and then Element (E_Cursor).Pos = State.Player_Pos
-            then
-               State.Eggs_Carried := State.Eggs_Carried + 1;
-               State.Eggs.Delete (E_Cursor);
-            else
-               Next (E_Cursor);
-            end if;
-         end loop;
-      end;
+   procedure Pick_Up_Eggs (State : in out Game_State) is
+      use Egg_Vectors;
+      E_Cursor : Cursor := State.Eggs.First;
+   begin
+      while Has_Element (E_Cursor) loop
+         if (not Element (E_Cursor).Is_Rotten)
+           and then Element (E_Cursor).Pos = State.Player_Pos
+         then
+            State.Eggs_Carried := State.Eggs_Carried + 1;
+            State.Eggs.Delete (E_Cursor);
+         else
+            Next (E_Cursor);
+         end if;
+      end loop;
+   end Pick_Up_Eggs;
+
+   procedure Move_Player (State : in out Game_State; Dir : Move_Direction) is
+   begin
+      if State.Game_Over or State.Level_Finished then
+         return;
+      end if;
+
+      if not Try_Apply_Move (State, Dir) then
+         return;
+      end if;
+
+      Deliver_To_Basket (State);
+      Check_Level_Completed (State);
+      Pick_Up_Eggs (State);
    end Move_Player;
 
    function Get_Object_At
@@ -416,28 +508,17 @@ package body Great_Egg_Hunt.Game is
          return Player;
       end if;
 
-      if Is_At_Basket ((Row, Col)) then
-         declare
-            Idx : Integer := 0;
-         begin
-            if Row = 3 and Col = 3 then
-               Idx := 1;
-            elsif Row = 3 and Col = Screen_Width - 2 then
-               Idx := 2;
-            elsif Row = Screen_Height - 2 and Col = 3 then
-               Idx := 3;
-            elsif Row = Screen_Height - 2 and Col = Screen_Width - 2 then
-               Idx := 4;
-            end if;
-
-            if Idx /= 0 and then State.Baskets (Idx) >= State.Required_Eggs
-            then
+      declare
+         Idx : constant Natural := Basket_Index ((Row, Col));
+      begin
+         if Idx /= 0 then
+            if State.Baskets (Idx) >= State.Required_Eggs then
                return Full_Basket;
             else
                return Basket;
             end if;
-         end;
-      end if;
+         end if;
+      end;
 
       for C of State.Chickens loop
          if C.Pos.Row = Row and C.Pos.Col = Col then

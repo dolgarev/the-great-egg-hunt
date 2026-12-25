@@ -7,12 +7,6 @@ with Test_Support;
 
 procedure Test_Game_Rules is
 
-   Basket_Positions : constant array (1 .. 4) of Position :=
-     [(Row => 3, Col => 3),
-      (Row => 3, Col => Screen_Width - 2),
-      (Row => Screen_Height - 2, Col => 3),
-      (Row => Screen_Height - 2, Col => Screen_Width - 2)];
-
    procedure Test_Get_Object_At_Baskets is
       State : Game_State;
    begin
@@ -35,6 +29,58 @@ procedure Test_Game_Rules is
             "basket" & Integer'Image (I) & " is full at required eggs");
       end loop;
    end Test_Get_Object_At_Baskets;
+
+   procedure Test_Basket_Mapping is
+      State : Game_State;
+   begin
+      State := Empty_State (Player => (Row => 10, Col => 10));
+      for I in Basket_Positions'Range loop
+         Test_Support.Assert_Equal
+           (Basket_Index (Basket_Positions (I)), I,
+            "basket position maps to its index");
+         Test_Support.Assert
+           (Get_Object_At
+              (State, Basket_Positions (I).Row, Basket_Positions (I).Col) =
+              Basket,
+            "shared basket position is a basket cell");
+      end loop;
+
+      Test_Support.Assert_Equal
+        (Basket_Index ((Row => 10, Col => 10)), 0,
+         "non-basket position has no basket index");
+      Test_Support.Assert_Equal
+        (Basket_Index ((Row => 1, Col => 1)), 0,
+         "field corner is not a basket position");
+
+      Test_Support.Assert_Equal
+        (Basket_Corner_Index (1, 1), 1, "top-left corner is basket 1");
+      Test_Support.Assert_Equal
+        (Basket_Corner_Index (1, 2), 1, "top-left inner corner is basket 1");
+      Test_Support.Assert_Equal
+        (Basket_Corner_Index (1, Screen_Width - 1), 2,
+         "top-right inner corner is basket 2");
+      Test_Support.Assert_Equal
+        (Basket_Corner_Index (1, Screen_Width), 2,
+         "top-right corner is basket 2");
+      Test_Support.Assert_Equal
+        (Basket_Corner_Index (Screen_Height, 1), 3,
+         "bottom-left corner is basket 3");
+      Test_Support.Assert_Equal
+        (Basket_Corner_Index (Screen_Height, 2), 3,
+         "bottom-left inner corner is basket 3");
+      Test_Support.Assert_Equal
+        (Basket_Corner_Index (Screen_Height, Screen_Width - 1), 4,
+         "bottom-right inner corner is basket 4");
+      Test_Support.Assert_Equal
+        (Basket_Corner_Index (Screen_Height, Screen_Width), 4,
+         "bottom-right corner is basket 4");
+      Test_Support.Assert_Equal
+        (Basket_Corner_Index (1, 3), 0,
+         "top wall outside corners is not a basket HUD cell");
+      Test_Support.Assert_Equal
+        (Basket_Corner_Index (Screen_Height - 1, 1), 0,
+         "side wall outside corners is not a basket HUD cell");
+   end Test_Basket_Mapping;
 
    procedure Test_Get_Object_At_Priority_And_Entities is
       State : Game_State;
@@ -286,6 +332,7 @@ procedure Test_Game_Rules is
 begin
    Test_Support.Start;
    Test_Get_Object_At_Baskets;
+   Test_Basket_Mapping;
    Test_Get_Object_At_Priority_And_Entities;
    Test_Move_Player_Basic_And_Walls;
    Test_Move_Player_Eggs;
