@@ -1,5 +1,8 @@
 with Great_Egg_Hunt.Entities; use Great_Egg_Hunt.Entities;
 with Great_Egg_Hunt.Formatting;
+with Great_Egg_Hunt.Input;
+with Great_Egg_Hunt.Key_Reader;
+with Great_Egg_Hunt.Menu;
 with Great_Egg_Hunt.Settings; use Great_Egg_Hunt.Settings;
 
 package body Great_Egg_Hunt.Renderer is
@@ -332,8 +335,10 @@ package body Great_Egg_Hunt.Renderer is
       L                 : Line_Count;
       C                 : Column_Count;
       Row               : Line_Position;
-      Key               : Key_Code;
       Current_Selection : Integer := 1;
+      Event             : Input.Key_Event;
+      Action            : Input.Menu_Action;
+      Outcome           : Menu.Selection_Outcome;
    begin
       Get_Size (Win, L, C);
       Row := Line_Position (Integer (L) / 2 - 4);
@@ -346,29 +351,19 @@ package body Great_Egg_Hunt.Renderer is
          Draw_Level_Selection (Win, Row, Current_Selection);
          Refresh (Win);
 
-         Key := Get_Keystroke (Win);
-         case Key is
-            when Key_Cursor_Up =>
-               if Current_Selection > 1 then
-                  Current_Selection := Current_Selection - 1;
-               end if;
-            when Key_Cursor_Down =>
-               if Current_Selection < Max_Levels then
-                  Current_Selection := Current_Selection + 1;
-               end if;
-            when Key_Resize =>
+         Event := Key_Reader.Read_Key (Win);
+         Action := Input.Map_Menu_Action (Event);
+         Menu.Apply_Menu_Action (Current_Selection, Action, Outcome);
+
+         case Outcome is
+            when Menu.Still_Selecting =>
                null;
-            when Character'Pos (' ') =>
+            when Menu.Confirmed =>
                Selected_Level := Current_Selection;
                exit;
-            when Character'Pos (ASCII.LF) | Character'Pos (ASCII.CR) =>
-               Selected_Level := Current_Selection;
-               exit;
-            when Character'Pos ('q') | Character'Pos ('Q') =>
+            when Menu.Cancelled =>
                Selected_Level := 0;
                exit;
-            when others =>
-               null;
          end case;
       end loop;
 
