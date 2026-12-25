@@ -41,6 +41,13 @@ package Great_Egg_Hunt.Game is
    end record;
 
    procedure Initialize (State : out Game_State; Level : Integer);
+
+   --  Deterministic initialization for tests. Seed must be positive:
+   --  Seed = 0 keeps the time-based seeding used by the two-argument
+   --  Initialize.
+   procedure Initialize
+     (State : out Game_State; Level : Integer; Seed : Integer);
+
    procedure Update (State : in out Game_State);
    procedure Move_Player (State : in out Game_State; Dir : Move_Direction);
 

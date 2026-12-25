@@ -21,9 +21,16 @@ package body Great_Egg_Hunt.Game is
    end Is_At_Basket;
 
    procedure Initialize (State : out Game_State; Level : Integer) is
+   begin
+      Initialize (State, Level, Seed => 0);
+   end Initialize;
+
+   procedure Initialize
+     (State : out Game_State; Level : Integer; Seed : Integer)
+   is
       Num_Chickens : Integer;
    begin
-      Random.Reset;
+      Random.Reset (Seed);
       State.Player_Pos := (Row => Screen_Height / 2, Col => Screen_Width / 2);
       State.Steps_Taken    := 0;
       State.Level          := Level;

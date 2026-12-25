@@ -3,6 +3,7 @@ with Great_Egg_Hunt.Entities;
 
 package Great_Egg_Hunt.Random is
 
+   --  Seed = 0 selects time-based seeding; positive seeds are reproducible.
    procedure Reset (Seed : Integer := 0);
 
    function Random_Int (Low, High : Integer) return Integer;
