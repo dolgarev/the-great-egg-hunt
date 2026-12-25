@@ -5,6 +5,7 @@ with Great_Egg_Hunt.Settings; use Great_Egg_Hunt.Settings;
 with Great_Egg_Hunt.Input;
 with Great_Egg_Hunt.Menu;
 with Great_Egg_Hunt.Key_Reader;
+with Great_Egg_Hunt.Schedule;
 with Terminal_Interface.Curses; use Terminal_Interface.Curses;
 with Ada.Environment_Variables;
 with Ada.Real_Time; use Ada.Real_Time;
@@ -84,17 +85,18 @@ package body Great_Egg_Hunt.Application is
       State         : out Game_State;
       Quit          : out Boolean)
    is
-      Last_Move : Move_Direction;
+      Last_Move   : Move_Direction;
       Next_Update : Time;
+      Timer       : Schedule.Tick_Schedule;
    begin
       Initialize (State, Level);
       Draw_Game (State);
       Quit := False;
+      Schedule.Reset (Timer, Clock, Period);
 
       Play_Session :
       loop
          Set_NoDelay_Mode (Win, True);
-         Next_Update := Clock + Period;
 
          Read_Player_Input (Win, Quit, Last_Move);
          exit Play_Session when Quit;
@@ -110,6 +112,7 @@ package body Great_Egg_Hunt.Application is
            (State.Level_Finished
             and then State.Victory_Timer >= Victory_Duration);
 
+         Schedule.Advance (Timer, Clock, Next_Update);
          delay until Next_Update;
       end loop Play_Session;
       Set_NoDelay_Mode (Win, False);
