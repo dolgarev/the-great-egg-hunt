@@ -5,7 +5,7 @@ project Tests is
    for Main use
      ("test_smoke.adb", "test_initialize.adb", "test_game_rules.adb",
       "test_game_update.adb", "test_game_eggs.adb", "test_game_flow.adb",
-      "test_formatting.adb", "test_input_logic.adb");
+      "test_formatting.adb", "test_input_logic.adb", "test_random.adb");
    for Languages use ("Ada");
 
    package Builder is
@@ -17,6 +17,7 @@ project Tests is
       for Executable ("test_game_flow.adb") use "test_game_flow";
       for Executable ("test_formatting.adb") use "test_formatting";
       for Executable ("test_input_logic.adb") use "test_input_logic";
+      for Executable ("test_random.adb") use "test_random";
    end Builder;
 
    package Compiler is

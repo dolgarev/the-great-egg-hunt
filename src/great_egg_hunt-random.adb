@@ -3,16 +3,32 @@ package body Great_Egg_Hunt.Random is
    procedure Reset (Seed : Integer := 0) is
    begin
       if Seed = 0 then
-         Random_Ints.Reset (Generator);
+         Raw_Random.Reset (Generator);
       else
-         Random_Ints.Reset (Generator, Seed);
+         Raw_Random.Reset (Generator, Seed);
       end if;
    end Reset;
 
    function Random_Int (Low, High : Integer) return Integer is
-      Val : constant Integer := Random_Ints.Random (Generator);
+      Width : constant Long_Long_Integer :=
+        Long_Long_Integer (High) - Long_Long_Integer (Low) + 1;
+      Limit        : Integer;
+      Accept_Count : Integer;
+      Val          : Value_Range;
    begin
-      return Low + (Val mod (High - Low + 1));
+      if Width <= 0 then
+         raise Constraint_Error with "random range has low greater than high";
+      elsif Width > Long_Long_Integer (Pool_Size) then
+         raise Constraint_Error with "random range exceeds generator pool";
+      end if;
+
+      Limit := Integer (Width);
+      Accept_Count := (Pool_Size / Limit) * Limit;
+      loop
+         Val := Raw_Random.Random (Generator);
+         exit when Integer (Val) < Accept_Count;
+      end loop;
+      return Low + (Integer (Val) mod Limit);
    end Random_Int;
 
    function Random_Row (Low, High : Entities.Row_Type) return Entities.Row_Type

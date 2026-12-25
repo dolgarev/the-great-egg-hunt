@@ -3,7 +3,10 @@ with Great_Egg_Hunt.Entities;
 
 package Great_Egg_Hunt.Random is
 
-   --  Seed = 0 selects time-based seeding; positive seeds are reproducible.
+   --  Raw generator values span 0 .. Pool_Size - 1.
+   Pool_Size : constant Integer := 2**30;
+
+   --  Seed = 0 selects time-based seeding; other seeds are reproducible.
    procedure Reset (Seed : Integer := 0);
 
    function Random_Int (Low, High : Integer) return Integer;
@@ -16,6 +19,7 @@ package Great_Egg_Hunt.Random is
    function Random_Direction return Entities.Chicken_Direction;
 
 private
-   package Random_Ints is new Ada.Numerics.Discrete_Random (Integer);
-   Generator : Random_Ints.Generator;
+   subtype Value_Range is Integer range 0 .. Pool_Size - 1;
+   package Raw_Random is new Ada.Numerics.Discrete_Random (Value_Range);
+   Generator : Raw_Random.Generator;
 end Great_Egg_Hunt.Random;
